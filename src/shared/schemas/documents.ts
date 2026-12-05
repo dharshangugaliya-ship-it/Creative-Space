@@ -173,7 +173,7 @@ export const NoteDocumentSchema = z.object({
 });
 
 export const AppSettingsSchema = z.object({
-  theme: z.enum(['light', 'dark', 'system', 'aesthetic']),
+  theme: z.enum(['light', 'dark', 'system', 'aesthetic', 'blush', 'linen']),
   autosaveDebounceMs: z.number().int().min(200).max(10000),
   autosaveMaxIntervalMs: z.number().int().min(1000).max(30000),
   defaultGridType: z.enum(['dots', 'lines', 'none']),

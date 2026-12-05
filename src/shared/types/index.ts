@@ -1,4 +1,4 @@
-export type ThemeMode = 'light' | 'dark' | 'system' | 'aesthetic';
+export type ThemeMode = 'light' | 'dark' | 'system' | 'aesthetic' | 'blush' | 'linen';
 
 export type GridType = 'dots' | 'lines' | 'none';
 

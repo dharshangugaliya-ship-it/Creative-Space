@@ -68,11 +68,11 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
     return (
       <div
         data-testid="notes-layout-continuous"
-        className="flex-1 overflow-y-auto bg-white dark:bg-slate-950 aesthetic:bg-forest-deep px-6 sm:px-12 py-10"
+        className="flex-1 overflow-y-auto bg-white dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-cream px-6 sm:px-12 py-10"
       >
         <div
           style={{ lineHeight: String(lineSpacing) }}
-          className={`mx-auto ${CONTINUOUS_WIDTH_CLASS[pageConfig.continuousWidth]} tiptap-editor-root text-slate-900 dark:text-slate-100 aesthetic:text-eggnog`}
+          className={`mx-auto ${CONTINUOUS_WIDTH_CLASS[pageConfig.continuousWidth]} tiptap-editor-root text-slate-900 dark:text-slate-100 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink`}
         >
           {children}
         </div>
@@ -86,7 +86,7 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
     <div
       data-testid="notes-layout-page"
       data-page-count={pageCount}
-      className="flex-1 overflow-auto bg-slate-200/75 dark:bg-slate-900/90 aesthetic:bg-forest-deep py-8 px-6"
+      className="flex-1 overflow-auto bg-slate-200/75 dark:bg-slate-900/90 aesthetic:bg-forest-deep blush:bg-blush-soft linen:bg-linen-sand py-8 px-6"
     >
       <div
         style={{ width: `${dims.w}px` }}
@@ -98,11 +98,11 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
             <div
               key={pageNum}
               style={{ width: `${dims.w}px`, height: `${dims.h}px` }}
-              className="bg-white dark:bg-slate-950 aesthetic:bg-eggnog rounded-sm shadow-sm border border-slate-300 dark:border-slate-800 aesthetic:border-mustard/60 relative flex flex-col justify-between"
+              className="bg-white dark:bg-slate-950 aesthetic:bg-eggnog blush:bg-white linen:bg-linen-cream rounded-sm shadow-sm border border-slate-300 dark:border-slate-800 aesthetic:border-mustard/60 blush:border-blush-rose linen:border-linen-taupe/70 relative flex flex-col justify-between"
             >
               <div
                 style={{ paddingLeft: `${marginPx}px`, paddingRight: `${marginPx}px` }}
-                className="pt-5 text-xs text-slate-400 dark:text-slate-500 aesthetic:text-garnet/75 flex items-center justify-between h-11"
+                className="pt-5 text-xs text-slate-400 dark:text-slate-500 aesthetic:text-garnet/75 blush:text-blush-muted/80 linen:text-linen-slate/80 flex items-center justify-between h-11"
               >
                 <span>{pageConfig.showHeader ? pageConfig.headerText : ''}</span>
                 <span className="font-mono text-[11px]">{pageConfig.pageSize}</span>
@@ -110,7 +110,7 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
 
               <div
                 style={{ paddingLeft: `${marginPx}px`, paddingRight: `${marginPx}px` }}
-                className="pb-5 text-xs text-slate-400 dark:text-slate-500 aesthetic:text-garnet/75 flex items-center justify-between h-11"
+                className="pb-5 text-xs text-slate-400 dark:text-slate-500 aesthetic:text-garnet/75 blush:text-blush-muted/80 linen:text-linen-slate/80 flex items-center justify-between h-11"
               >
                 <span>{pageConfig.showFooter ? pageConfig.footerText : ''}</span>
                 {pageConfig.showPageNumbers && (
@@ -138,7 +138,7 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
             lineHeight: String(lineSpacing),
             minHeight: `${dims.h}px`,
           }}
-          className="tiptap-editor-root text-slate-900 dark:text-slate-100 aesthetic:text-forest"
+          className="tiptap-editor-root text-slate-900 dark:text-slate-100 aesthetic:text-forest blush:text-blush-ink linen:text-linen-ink"
         >
           {children}
         </div>

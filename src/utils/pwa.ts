@@ -21,6 +21,8 @@ export function isStandaloneDisplayMode(
 
 export function getThemeBarColor(theme: ThemeMode, prefersDark = false): string {
   if (theme === 'aesthetic') return '#1E3226';
+  if (theme === 'blush') return '#F9F4F4';
+  if (theme === 'linen') return '#FAF7F2';
   const useDark = theme === 'dark' || (theme === 'system' && prefersDark);
   return useDark ? '#020617' : '#f8fafc';
 }

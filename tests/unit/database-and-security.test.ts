@@ -122,18 +122,19 @@ test('Backup creation and restoration roundtrips boards, notes, and embedded dra
   }
 });
 
-test('Settings schema and SQLite persistence support aesthetic theme mode', async () => {
+test('Settings schema and SQLite persistence support aesthetic, blush, and linen theme modes', async () => {
   const { AppSettingsSchema } = await import('../../src/shared/schemas/documents');
   const { tmpDir, db, service } = makeTempWorkspace();
   try {
     const base = service.getSettings();
-    const next = { ...base, theme: 'aesthetic' as const };
-    const parsed = AppSettingsSchema.parse(next);
-    assert.equal(parsed.theme, 'aesthetic');
+    for (const theme of ['aesthetic', 'blush', 'linen'] as const) {
+      const parsed = AppSettingsSchema.parse({ ...base, theme });
+      assert.equal(parsed.theme, theme);
 
-    const saved = service.saveSettings(parsed);
-    assert.equal(saved.theme, 'aesthetic');
-    assert.equal(service.getSettings().theme, 'aesthetic');
+      const saved = service.saveSettings(parsed);
+      assert.equal(saved.theme, theme);
+      assert.equal(service.getSettings().theme, theme);
+    }
   } finally {
     db.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });

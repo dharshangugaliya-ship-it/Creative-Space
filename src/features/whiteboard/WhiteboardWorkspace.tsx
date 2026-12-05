@@ -472,7 +472,7 @@ export const WhiteboardWorkspace: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep text-sm text-slate-500 aesthetic:text-mustard">
+      <div className="flex-1 flex items-center justify-center bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-canvas text-sm text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
         Loading whiteboard...
       </div>
     );
@@ -480,14 +480,14 @@ export const WhiteboardWorkspace: React.FC = () => {
 
   if (!board) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-4 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep p-6">
-        <p className="text-sm text-slate-600 dark:text-slate-400 aesthetic:text-mustard">
+      <div className="flex-1 flex flex-col items-center justify-center gap-4 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-canvas p-6">
+        <p className="text-sm text-slate-600 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
           No whiteboard selected yet.
         </p>
         <button
           type="button"
           onClick={() => void createAndOpenBoard('New Board')}
-          className="px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:hover:bg-mustard cursor-pointer"
+          className="px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:hover:bg-mustard blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate cursor-pointer"
         >
           Create New Board
         </button>
@@ -512,15 +512,15 @@ export const WhiteboardWorkspace: React.FC = () => {
   ];
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden bg-slate-100 dark:bg-slate-950 aesthetic:bg-forest-deep">
+    <div className="flex-1 flex flex-col overflow-hidden bg-slate-100 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-canvas">
       {/* Whiteboard Top Toolbar */}
-      <div className="h-12 px-4 border-b border-slate-200 dark:border-slate-800 aesthetic:border-mustard/20 bg-white dark:bg-slate-900 aesthetic:bg-forest flex items-center justify-between gap-4 shrink-0">
+      <div className="h-12 px-4 border-b border-slate-200 dark:border-slate-800 aesthetic:border-mustard/20 blush:border-blush-rose linen:border-linen-taupe/55 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream flex items-center justify-between gap-4 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <select
             aria-label="Switch board"
             value={board.id}
             onChange={(e) => openBoard(e.target.value)}
-            className="px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 bg-slate-50 dark:bg-slate-800 aesthetic:bg-forest-deep text-slate-800 dark:text-slate-100 aesthetic:text-eggnog max-w-44 truncate"
+            className="px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-800 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/50 text-slate-800 dark:text-slate-100 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink max-w-44 truncate"
           >
             {boards.map((b) => (
               <option key={b.id} value={b.id}>
@@ -534,14 +534,14 @@ export const WhiteboardWorkspace: React.FC = () => {
             aria-label="Board name"
             value={board.name}
             onChange={(e) => scheduleBoardSave({ ...board, name: e.target.value })}
-            className="px-2 py-1 text-sm font-semibold bg-transparent border border-transparent hover:border-slate-200 dark:hover:border-slate-700 aesthetic:hover:border-mustard/30 focus:border-blue-600 aesthetic:focus:border-copper rounded-md text-slate-900 dark:text-white aesthetic:text-eggnog focus:outline-none w-56"
+            className="px-2 py-1 text-sm font-semibold bg-transparent border border-transparent hover:border-slate-200 dark:hover:border-slate-700 aesthetic:hover:border-mustard/30 blush:hover:border-blush-rose linen:hover:border-linen-taupe/60 focus:border-blue-600 aesthetic:focus:border-copper blush:focus:border-blush-accent linen:focus:border-linen-ink rounded-md text-slate-900 dark:text-white aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink focus:outline-none w-56"
           />
 
           <button
             type="button"
             onClick={() => void createAndOpenBoard(`Board ${boards.length + 1}`)}
             aria-label="Create another board"
-            className="p-1.5 rounded-md text-slate-600 dark:text-slate-300 aesthetic:text-mustard hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised aesthetic:hover:text-eggnog cursor-pointer"
+            className="p-1.5 rounded-md text-slate-600 dark:text-slate-300 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand aesthetic:hover:text-eggnog blush:hover:text-blush-ink linen:hover:text-linen-ink cursor-pointer"
           >
             <Plus className="w-4 h-4" />
           </button>
@@ -550,7 +550,7 @@ export const WhiteboardWorkspace: React.FC = () => {
         <div className="flex items-center gap-2 shrink-0">
           <span
             data-testid="whiteboard-save-status"
-            className="text-xs text-slate-500 dark:text-slate-400 aesthetic:text-mustard tabular-nums mr-1"
+            className="text-xs text-slate-500 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate tabular-nums mr-1"
           >
             {saveStatus === 'saving'
               ? 'Saving...'
@@ -565,20 +565,20 @@ export const WhiteboardWorkspace: React.FC = () => {
             type="button"
             onClick={() => void saveCoordinatorRef.current?.flush()}
             aria-label="Save board now"
-            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 aesthetic:text-eggnog hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised cursor-pointer"
+            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
             <span>Save</span>
           </button>
 
-          <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 aesthetic:bg-mustard/20 mx-1" />
+          <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 aesthetic:bg-mustard/20 blush:bg-blush-rose linen:bg-linen-taupe/45 mx-1" />
 
           <button
             type="button"
             onClick={handleUndo}
             disabled={!historyRef.current.canUndo()}
             aria-label="Undo"
-            className="p-1.5 rounded-md text-slate-700 dark:text-slate-200 aesthetic:text-eggnog hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised disabled:opacity-35 cursor-pointer"
+            className="p-1.5 rounded-md text-slate-700 dark:text-slate-200 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand disabled:opacity-35 cursor-pointer"
           >
             <Undo2 className="w-4 h-4" />
           </button>
@@ -587,12 +587,12 @@ export const WhiteboardWorkspace: React.FC = () => {
             onClick={handleRedo}
             disabled={!historyRef.current.canRedo()}
             aria-label="Redo"
-            className="p-1.5 rounded-md text-slate-700 dark:text-slate-200 aesthetic:text-eggnog hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised disabled:opacity-35 cursor-pointer"
+            className="p-1.5 rounded-md text-slate-700 dark:text-slate-200 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand disabled:opacity-35 cursor-pointer"
           >
             <Redo2 className="w-4 h-4" />
           </button>
 
-          <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 aesthetic:bg-mustard/20 mx-1" />
+          <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 aesthetic:bg-mustard/20 blush:bg-blush-rose linen:bg-linen-taupe/45 mx-1" />
 
           <button
             type="button"
@@ -606,8 +606,8 @@ export const WhiteboardWorkspace: React.FC = () => {
             aria-pressed={board.canvas.gridVisible}
             className={`p-1.5 rounded-md cursor-pointer ${
               board.canvas.gridVisible
-                ? 'bg-slate-100 dark:bg-slate-800 aesthetic:bg-forest-raised text-blue-600 dark:text-blue-400 aesthetic:text-copper'
-                : 'text-slate-600 dark:text-slate-400 aesthetic:text-mustard'
+                ? 'bg-slate-100 dark:bg-slate-800 aesthetic:bg-forest-raised blush:bg-blush-soft linen:bg-linen-sand text-blue-600 dark:text-blue-400 aesthetic:text-copper blush:text-blush-accent linen:text-linen-ink'
+                : 'text-slate-600 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate'
             }`}
           >
             <Grid className="w-4 h-4" />
@@ -617,7 +617,7 @@ export const WhiteboardWorkspace: React.FC = () => {
             type="button"
             onClick={handleZoomToFit}
             aria-label="Zoom to fit"
-            className="flex items-center gap-1 px-2 py-1.5 text-xs font-mono tabular-nums rounded-md border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 aesthetic:text-eggnog hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised cursor-pointer"
+            className="flex items-center gap-1 px-2 py-1.5 text-xs font-mono tabular-nums rounded-md border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
           >
             <Maximize2 className="w-3.5 h-3.5" />
             <span>{Math.round(board.viewport.zoom * 100)}%</span>
@@ -626,7 +626,7 @@ export const WhiteboardWorkspace: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowExportModal(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-slate-900 text-white dark:bg-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:hover:bg-mustard hover:opacity-90 cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-slate-900 text-white dark:bg-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:hover:bg-mustard blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate hover:opacity-90 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export / Import</span>
@@ -639,7 +639,7 @@ export const WhiteboardWorkspace: React.FC = () => {
         {/* Left Tool Dock */}
         <aside
           aria-label="Whiteboard tools"
-          className="w-12 border-r border-slate-200 dark:border-slate-800 aesthetic:border-mustard/20 bg-white dark:bg-slate-900 aesthetic:bg-forest py-2 flex flex-col items-center gap-1 overflow-y-auto shrink-0 z-10"
+          className="w-12 border-r border-slate-200 dark:border-slate-800 aesthetic:border-mustard/20 blush:border-blush-rose linen:border-linen-taupe/55 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream py-2 flex flex-col items-center gap-1 overflow-y-auto shrink-0 z-10"
         >
           {tools.map((t) => {
             const active = tool === t.id;
@@ -653,8 +653,8 @@ export const WhiteboardWorkspace: React.FC = () => {
                 onClick={() => setTool(t.id)}
                 className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
                   active
-                    ? 'bg-blue-600 text-white aesthetic:bg-copper aesthetic:text-forest-deep'
-                    : 'text-slate-600 dark:text-slate-300 aesthetic:text-mustard hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised aesthetic:hover:text-eggnog'
+                    ? 'bg-blue-600 text-white aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream'
+                    : 'text-slate-600 dark:text-slate-300 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand aesthetic:hover:text-eggnog blush:hover:text-blush-ink linen:hover:text-linen-ink'
                 }`}
               >
                 {t.icon}
@@ -662,7 +662,7 @@ export const WhiteboardWorkspace: React.FC = () => {
             );
           })}
 
-          <div className="w-6 h-px bg-slate-200 dark:bg-slate-800 aesthetic:bg-mustard/20 my-1" />
+          <div className="w-6 h-px bg-slate-200 dark:bg-slate-800 aesthetic:bg-mustard/20 blush:bg-blush-rose linen:bg-linen-taupe/45 my-1" />
 
           <input
             ref={imageUploadRef}
@@ -676,7 +676,7 @@ export const WhiteboardWorkspace: React.FC = () => {
             title="Insert Image"
             aria-label="Insert Image"
             onClick={() => imageUploadRef.current?.click()}
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 aesthetic:text-mustard hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised aesthetic:hover:text-eggnog cursor-pointer"
+            className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand aesthetic:hover:text-eggnog blush:hover:text-blush-ink linen:hover:text-linen-ink cursor-pointer"
           >
             <ImageIcon className="w-4 h-4" />
           </button>
@@ -701,7 +701,7 @@ export const WhiteboardWorkspace: React.FC = () => {
           />
 
           {/* Zoom Controls Bottom Left */}
-          <div className="absolute bottom-4 left-4 flex items-center gap-1 p-1 rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 bg-white/95 dark:bg-slate-900/95 aesthetic:bg-forest/95 aesthetic:text-eggnog shadow-sm z-10">
+          <div className="absolute bottom-4 left-4 flex items-center gap-1 p-1 rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-white/95 dark:bg-slate-900/95 aesthetic:bg-forest/95 blush:bg-white/95 linen:bg-linen-cream/95 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink shadow-sm z-10">
             <button
               type="button"
               aria-label="Zoom out"
@@ -711,7 +711,7 @@ export const WhiteboardWorkspace: React.FC = () => {
                   true
                 )
               }
-              className="px-2 py-1 text-xs font-mono hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised rounded cursor-pointer"
+              className="px-2 py-1 text-xs font-mono hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand rounded cursor-pointer"
             >
               -
             </button>
@@ -719,7 +719,7 @@ export const WhiteboardWorkspace: React.FC = () => {
               type="button"
               aria-label="Reset zoom to 100%"
               onClick={() => handleViewportChange({ ...board.viewport, zoom: 1 }, true)}
-              className="px-2 py-1 text-xs font-mono tabular-nums hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised rounded cursor-pointer"
+              className="px-2 py-1 text-xs font-mono tabular-nums hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand rounded cursor-pointer"
             >
               {Math.round(board.viewport.zoom * 100)}%
             </button>
@@ -732,7 +732,7 @@ export const WhiteboardWorkspace: React.FC = () => {
                   true
                 )
               }
-              className="px-2 py-1 text-xs font-mono hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised rounded cursor-pointer"
+              className="px-2 py-1 text-xs font-mono hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand rounded cursor-pointer"
             >
               +
             </button>
@@ -741,7 +741,7 @@ export const WhiteboardWorkspace: React.FC = () => {
           {/* Minimap Bottom Right */}
           <div
             aria-label="Canvas minimap"
-            className="hidden md:block absolute bottom-4 right-4 w-44 h-28 rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 bg-white/90 dark:bg-slate-900/90 aesthetic:bg-forest/95 shadow-sm overflow-hidden z-10"
+            className="hidden md:block absolute bottom-4 right-4 w-44 h-28 rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-white/90 dark:bg-slate-900/90 aesthetic:bg-forest/95 blush:bg-white/95 linen:bg-linen-cream/95 shadow-sm overflow-hidden z-10"
           >
             <svg
               viewBox={`${minimapBounds.x} ${minimapBounds.y} ${minimapBounds.width} ${minimapBounds.height}`}
@@ -797,12 +797,12 @@ export const WhiteboardWorkspace: React.FC = () => {
         {/* Right Inspector Sidebar */}
         <aside
           aria-label="Object and canvas inspector"
-          className="w-60 border-l border-slate-200 dark:border-slate-800 aesthetic:border-mustard/20 bg-white dark:bg-slate-900 aesthetic:bg-forest p-4 space-y-5 overflow-y-auto shrink-0 z-10 hidden lg:block"
+          className="w-60 border-l border-slate-200 dark:border-slate-800 aesthetic:border-mustard/20 blush:border-blush-rose linen:border-linen-taupe/55 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream p-4 space-y-5 overflow-y-auto shrink-0 z-10 hidden lg:block"
         >
           {selectedObjects.length > 0 ? (
             <>
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog">
+                <h3 className="text-xs font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
                   Selection ({selectedObjects.length})
                 </h3>
                 <div className="flex items-center gap-1">
@@ -811,7 +811,7 @@ export const WhiteboardWorkspace: React.FC = () => {
                     title="Duplicate"
                     aria-label="Duplicate selection"
                     onClick={handleDuplicateSelected}
-                    className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised aesthetic:text-eggnog cursor-pointer"
+                    className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink cursor-pointer"
                   >
                     <Copy className="w-3.5 h-3.5" />
                   </button>
@@ -825,10 +825,10 @@ export const WhiteboardWorkspace: React.FC = () => {
                         'Toggle lock'
                       )
                     }
-                    className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised aesthetic:text-eggnog cursor-pointer"
+                    className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink cursor-pointer"
                   >
                     {selectedObjects[0].locked ? (
-                      <Lock className="w-3.5 h-3.5 text-amber-600 aesthetic:text-copper" />
+                      <Lock className="w-3.5 h-3.5 text-amber-600 aesthetic:text-copper blush:text-blush-accent linen:text-linen-ink" />
                     ) : (
                       <Unlock className="w-3.5 h-3.5" />
                     )}
@@ -838,7 +838,7 @@ export const WhiteboardWorkspace: React.FC = () => {
                     title="Delete"
                     aria-label="Delete selection"
                     onClick={handleDeleteSelected}
-                    className="p-1.5 rounded text-red-600 aesthetic:text-copper hover:bg-red-50 dark:hover:bg-red-950/30 aesthetic:hover:bg-garnet/50 cursor-pointer"
+                    className="p-1.5 rounded text-red-600 aesthetic:text-copper blush:text-blush-accent-hover linen:text-linen-ink hover:bg-red-50 dark:hover:bg-red-950/30 aesthetic:hover:bg-garnet/50 blush:hover:bg-blush-warm linen:hover:bg-linen-sand cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -846,7 +846,9 @@ export const WhiteboardWorkspace: React.FC = () => {
               </div>
 
               <div className="space-y-2">
-                <div className="text-xs font-medium text-slate-500 aesthetic:text-mustard">Stroke Color</div>
+                <div className="text-xs font-medium text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
+                  Stroke Color
+                </div>
                 <div className="flex flex-wrap gap-1.5">
                   {STROKE_SWATCHES.map((c) => (
                     <button
@@ -858,14 +860,16 @@ export const WhiteboardWorkspace: React.FC = () => {
                         updateSelectedObjects((o) => ({ ...o, style: { ...o.style, stroke: c } }), 'Change stroke');
                       }}
                       style={{ backgroundColor: c }}
-                      className="w-6 h-6 rounded-md border border-slate-300 dark:border-slate-700 aesthetic:border-mustard/30 cursor-pointer"
+                      className="w-6 h-6 rounded-md border border-slate-300 dark:border-slate-700 aesthetic:border-mustard/30 blush:border-blush-rose linen:border-linen-taupe/60 cursor-pointer"
                     />
                   ))}
                 </div>
               </div>
 
               <div className="space-y-2">
-                <div className="text-xs font-medium text-slate-500 aesthetic:text-mustard">Fill Color</div>
+                <div className="text-xs font-medium text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
+                  Fill Color
+                </div>
                 <div className="flex flex-wrap gap-1.5">
                   {FILL_SWATCHES.map((c) => (
                     <button
@@ -877,7 +881,7 @@ export const WhiteboardWorkspace: React.FC = () => {
                         updateSelectedObjects((o) => ({ ...o, style: { ...o.style, fill: c } }), 'Change fill');
                       }}
                       style={{ backgroundColor: c === 'transparent' ? '#ffffff' : c }}
-                      className="w-6 h-6 rounded-md border border-slate-300 dark:border-slate-700 aesthetic:border-mustard/30 cursor-pointer relative overflow-hidden"
+                      className="w-6 h-6 rounded-md border border-slate-300 dark:border-slate-700 aesthetic:border-mustard/30 blush:border-blush-rose linen:border-linen-taupe/60 cursor-pointer relative overflow-hidden"
                     >
                       {c === 'transparent' && (
                         <span className="absolute inset-0 border-t-2 border-red-400 rotate-45 translate-y-2.5" />
@@ -889,7 +893,9 @@ export const WhiteboardWorkspace: React.FC = () => {
 
               {selectedObjects.some((o) => o.type === 'sticky') && (
                 <div className="space-y-2">
-                  <div className="text-xs font-medium text-slate-500 aesthetic:text-mustard">Sticky Note Color</div>
+                  <div className="text-xs font-medium text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
+                    Sticky Note Color
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
                     {STICKY_SWATCHES.map((c) => (
                       <button
@@ -904,7 +910,7 @@ export const WhiteboardWorkspace: React.FC = () => {
                           );
                         }}
                         style={{ backgroundColor: c }}
-                        className="w-6 h-6 rounded-md border border-slate-300 aesthetic:border-mustard/30 cursor-pointer"
+                        className="w-6 h-6 rounded-md border border-slate-300 aesthetic:border-mustard/30 blush:border-blush-rose linen:border-linen-taupe/60 cursor-pointer"
                       />
                     ))}
                   </div>
@@ -912,7 +918,10 @@ export const WhiteboardWorkspace: React.FC = () => {
               )}
 
               <div className="space-y-2">
-                <label htmlFor="wb-stroke-width" className="text-xs font-medium text-slate-500 aesthetic:text-mustard block">
+                <label
+                  htmlFor="wb-stroke-width"
+                  className="text-xs font-medium text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate block"
+                >
                   Stroke Width ({selectedObjects[0].style.strokeWidth}px)
                 </label>
                 <input
@@ -934,12 +943,14 @@ export const WhiteboardWorkspace: React.FC = () => {
               </div>
 
               <div className="space-y-2">
-                <div className="text-xs font-medium text-slate-500 aesthetic:text-mustard">Layers & Grouping</div>
+                <div className="text-xs font-medium text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
+                  Layers & Grouping
+                </div>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => handleLayerMove('front')}
-                    className="flex items-center justify-center gap-1 px-2 py-1.5 text-xs rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 aesthetic:text-eggnog hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised cursor-pointer"
+                    className="flex items-center justify-center gap-1 px-2 py-1.5 text-xs rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
                   >
                     <Layers className="w-3.5 h-3.5" />
                     <span>Front</span>
@@ -947,7 +958,7 @@ export const WhiteboardWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleLayerMove('back')}
-                    className="flex items-center justify-center gap-1 px-2 py-1.5 text-xs rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 aesthetic:text-eggnog hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised cursor-pointer"
+                    className="flex items-center justify-center gap-1 px-2 py-1.5 text-xs rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
                   >
                     <Layers className="w-3.5 h-3.5" />
                     <span>Back</span>
@@ -957,7 +968,7 @@ export const WhiteboardWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleGroupToggle}
-                    className="w-full px-2 py-1.5 text-xs font-medium rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 aesthetic:text-eggnog hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised cursor-pointer"
+                    className="w-full px-2 py-1.5 text-xs font-medium rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
                   >
                     Group / Ungroup
                   </button>
@@ -966,12 +977,14 @@ export const WhiteboardWorkspace: React.FC = () => {
             </>
           ) : (
             <div className="space-y-4">
-              <h3 className="text-xs font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog">
+              <h3 className="text-xs font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
                 Canvas & Tool Defaults
               </h3>
 
               <div className="space-y-2">
-                <div className="text-xs font-medium text-slate-500 aesthetic:text-mustard">Canvas Background</div>
+                <div className="text-xs font-medium text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
+                  Canvas Background
+                </div>
                 <div className="flex gap-1.5">
                   {CANVAS_BG_SWATCHES.map((bg) => (
                     <button
@@ -987,8 +1000,8 @@ export const WhiteboardWorkspace: React.FC = () => {
                       style={{ backgroundColor: bg }}
                       className={`w-7 h-7 rounded-md border cursor-pointer ${
                         board.canvas.background === bg
-                          ? 'border-blue-600 ring-2 ring-blue-600/30 aesthetic:border-copper aesthetic:ring-copper/40'
-                          : 'border-slate-300 dark:border-slate-700 aesthetic:border-mustard/30'
+                          ? 'border-blue-600 ring-2 ring-blue-600/30 aesthetic:border-copper aesthetic:ring-copper/40 blush:border-blush-accent blush:ring-blush-accent/35 linen:border-linen-ink linen:ring-linen-ink/30'
+                          : 'border-slate-300 dark:border-slate-700 aesthetic:border-mustard/30 blush:border-blush-rose linen:border-linen-taupe/60'
                       }`}
                     />
                   ))}
@@ -996,7 +1009,10 @@ export const WhiteboardWorkspace: React.FC = () => {
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="wb-grid-type" className="text-xs font-medium text-slate-500 aesthetic:text-mustard block">
+                <label
+                  htmlFor="wb-grid-type"
+                  className="text-xs font-medium text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate block"
+                >
                   Grid Style
                 </label>
                 <select
@@ -1008,7 +1024,7 @@ export const WhiteboardWorkspace: React.FC = () => {
                       canvas: { ...board.canvas, gridType: e.target.value as GridType },
                     })
                   }
-                  className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep aesthetic:text-eggnog"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
                 >
                   <option value="dots">Dots</option>
                   <option value="lines">Lines</option>
@@ -1016,7 +1032,7 @@ export const WhiteboardWorkspace: React.FC = () => {
                 </select>
               </div>
 
-              <label className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 aesthetic:text-eggnog cursor-pointer">
+              <label className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink cursor-pointer">
                 <span>Snap to Grid</span>
                 <input
                   type="checkbox"
@@ -1030,8 +1046,10 @@ export const WhiteboardWorkspace: React.FC = () => {
                 />
               </label>
 
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15 space-y-2">
-                <div className="text-xs font-medium text-slate-500 aesthetic:text-mustard">Active Stroke Color</div>
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15 blush:border-blush-warm linen:border-linen-sand space-y-2">
+                <div className="text-xs font-medium text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
+                  Active Stroke Color
+                </div>
                 <div className="flex flex-wrap gap-1.5">
                   {STROKE_SWATCHES.map((c) => (
                     <button
@@ -1042,8 +1060,8 @@ export const WhiteboardWorkspace: React.FC = () => {
                       style={{ backgroundColor: c }}
                       className={`w-6 h-6 rounded-md border cursor-pointer ${
                         toolStyle.stroke === c
-                          ? 'border-blue-600 ring-2 ring-blue-600/30 aesthetic:border-copper aesthetic:ring-copper/40'
-                          : 'border-slate-300 dark:border-slate-700 aesthetic:border-mustard/30'
+                          ? 'border-blue-600 ring-2 ring-blue-600/30 aesthetic:border-copper aesthetic:ring-copper/40 blush:border-blush-accent blush:ring-blush-accent/35 linen:border-linen-ink linen:ring-linen-ink/30'
+                          : 'border-slate-300 dark:border-slate-700 aesthetic:border-mustard/30 blush:border-blush-rose linen:border-linen-taupe/60'
                       }`}
                     />
                   ))}

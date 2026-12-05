@@ -65,21 +65,21 @@ const EmbeddedDrawingView: React.FC<NodeViewProps> = ({ node, deleteNode, select
     <NodeViewWrapper
       as="div"
       data-testid={`embedded-drawing-${drawingId}`}
-      className={`my-4 rounded-xl border bg-white dark:bg-slate-900 aesthetic:bg-forest overflow-hidden transition-shadow ${
+      className={`my-4 rounded-xl border bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream overflow-hidden transition-shadow ${
         selected
-          ? 'border-blue-600 ring-2 ring-blue-600/20 aesthetic:border-copper aesthetic:ring-copper/30'
-          : 'border-slate-200 dark:border-slate-700 aesthetic:border-mustard/35'
+          ? 'border-blue-600 ring-2 ring-blue-600/20 aesthetic:border-copper aesthetic:ring-copper/30 blush:border-blush-accent blush:ring-blush-accent/25 linen:border-linen-ink linen:ring-linen-ink/20'
+          : 'border-slate-200 dark:border-slate-700 aesthetic:border-mustard/35 blush:border-blush-rose linen:border-linen-taupe/60'
       }`}
     >
-      <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 aesthetic:border-mustard/20 bg-slate-50 dark:bg-slate-800/60 aesthetic:bg-forest flex items-center justify-between gap-2 select-none">
-        <span className="text-xs font-medium text-slate-600 dark:text-slate-300 aesthetic:text-eggnog tabular-nums">
+      <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 aesthetic:border-mustard/20 blush:border-blush-warm linen:border-linen-sand bg-slate-50 dark:bg-slate-800/60 aesthetic:bg-forest blush:bg-blush-mist linen:bg-linen-sand/45 flex items-center justify-between gap-2 select-none">
+        <span className="text-xs font-medium text-slate-600 dark:text-slate-300 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink tabular-nums">
           Editable Diagram · {drawing ? `${drawing.objects.length} objects` : 'Loading...'}
         </span>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => onOpenDrawingEditor(drawingId)}
-            className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-blue-600 text-white hover:bg-blue-700 aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:hover:bg-mustard transition-colors cursor-pointer"
+            className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-blue-600 text-white hover:bg-blue-700 aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:hover:bg-mustard blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate transition-colors cursor-pointer"
           >
             <Pencil className="w-3 h-3" />
             <span>Edit Drawing</span>
@@ -88,7 +88,7 @@ const EmbeddedDrawingView: React.FC<NodeViewProps> = ({ node, deleteNode, select
             type="button"
             onClick={() => deleteNode()}
             aria-label={`Remove embedded drawing ${drawingId}`}
-            className="p-1 rounded-md text-slate-400 aesthetic:text-mustard hover:text-red-600 aesthetic:hover:text-eggnog hover:bg-slate-200/60 dark:hover:bg-slate-700 aesthetic:hover:bg-garnet/60 cursor-pointer"
+            className="p-1 rounded-md text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate hover:text-red-600 aesthetic:hover:text-eggnog blush:hover:text-blush-accent-hover linen:hover:text-linen-ink hover:bg-slate-200/60 dark:hover:bg-slate-700 aesthetic:hover:bg-garnet/60 blush:hover:bg-blush-warm linen:hover:bg-linen-sand cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>

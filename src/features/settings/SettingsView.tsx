@@ -121,25 +121,48 @@ export const SettingsView: React.FC = () => {
     { id: 'shortcuts', label: 'Shortcuts & About', icon: <Keyboard className="w-4 h-4" /> },
   ];
 
-  const aestheticSwatches = [
-    { name: 'Egg Nog', hex: '#FBEDC3' },
-    { name: 'Mustard', hex: '#CCB363' },
-    { name: 'Copper', hex: '#C27E35' },
-    { name: 'Garnet', hex: '#762908' },
-    { name: 'Velvet Forest', hex: '#1E3226' },
-  ];
+  const paletteSwatches: Record<'aesthetic' | 'blush' | 'linen', Array<{ name: string; hex: string }>> = {
+    aesthetic: [
+      { name: 'Egg Nog', hex: '#FBEDC3' },
+      { name: 'Mustard', hex: '#CCB363' },
+      { name: 'Copper', hex: '#C27E35' },
+      { name: 'Garnet', hex: '#762908' },
+      { name: 'Velvet Forest', hex: '#1E3226' },
+    ],
+    blush: [
+      { name: 'Dusty Rose', hex: '#DEC3C3' },
+      { name: 'Warm Rose', hex: '#E7D3D3' },
+      { name: 'Soft Blush', hex: '#F0E4E4' },
+      { name: 'Petal Mist', hex: '#F9F4F4' },
+      { name: 'Pure White', hex: '#FFFFFF' },
+    ],
+    linen: [
+      { name: 'Warm Cream', hex: '#FAF7F2' },
+      { name: 'Warm Sand', hex: '#E3D6C6' },
+      { name: 'Muted Taupe', hex: '#B8A48A' },
+      { name: 'Slate Charcoal', hex: '#5B5B5F' },
+      { name: 'Obsidian Ink', hex: '#1B1C1F' },
+    ],
+  };
+
+  const activeSwatches =
+    draft.theme === 'aesthetic' || draft.theme === 'blush' || draft.theme === 'linen'
+      ? paletteSwatches[draft.theme]
+      : null;
 
   return (
-    <main className="flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep">
+    <main className="flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-canvas">
       <div className="max-w-5xl mx-auto px-6 py-8 space-y-6">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white aesthetic:text-eggnog">Settings</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400 aesthetic:text-mustard">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
+            Settings
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
             Configure appearance, editor defaults, autosave intervals, local backups, and diagnostics.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-white dark:bg-slate-900 aesthetic:bg-forest w-fit">
+        <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/55 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream w-fit">
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -147,8 +170,8 @@ export const SettingsView: React.FC = () => {
               onClick={() => setTab(t.id)}
               className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                 tab === t.id
-                  ? 'bg-slate-900 text-white dark:bg-blue-600 dark:text-white aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:font-semibold'
-                  : 'text-slate-600 dark:text-slate-400 aesthetic:text-mustard hover:text-slate-900 dark:hover:text-slate-100 aesthetic:hover:text-eggnog'
+                  ? 'bg-slate-900 text-white dark:bg-blue-600 dark:text-white aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:font-semibold blush:bg-blush-accent blush:text-white blush:font-semibold linen:bg-linen-ink linen:text-linen-cream linen:font-semibold'
+                  : 'text-slate-600 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate hover:text-slate-900 dark:hover:text-slate-100 aesthetic:hover:text-eggnog blush:hover:text-blush-ink linen:hover:text-linen-ink'
               }`}
             >
               {t.icon}
@@ -160,30 +183,41 @@ export const SettingsView: React.FC = () => {
         {tab === 'preferences' && (
           <form
             onSubmit={handleSavePrefs}
-            className="rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-white dark:bg-slate-900 aesthetic:bg-forest p-6 space-y-6"
+            className="rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/55 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream p-6 space-y-6"
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
-                <label htmlFor="pref-theme" className="block text-sm font-medium text-slate-900 dark:text-slate-100 aesthetic:text-eggnog">
+                <label
+                  htmlFor="pref-theme"
+                  className="block text-sm font-medium text-slate-900 dark:text-slate-100 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
+                >
                   Theme Appearance
                 </label>
                 <select
                   id="pref-theme"
                   value={draft.theme}
                   onChange={(e) => setDraft({ ...draft, theme: e.target.value as ThemeMode })}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep text-slate-900 dark:text-slate-100 aesthetic:text-eggnog"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 text-slate-900 dark:text-slate-100 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
                 >
                   <option value="light">Light</option>
                   <option value="dark">Dark</option>
                   <option value="system">System Default</option>
                   <option value="aesthetic">Aesthetic (Velvet & Copper)</option>
+                  <option value="blush">Blush (Dusty Rose)</option>
+                  <option value="linen">Linen (Warm Cream & Charcoal)</option>
                 </select>
-                {draft.theme === 'aesthetic' && (
-                  <div className="pt-2 flex flex-wrap items-center gap-2">
-                    {aestheticSwatches.map((swatch) => (
-                      <div key={swatch.hex} className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 aesthetic:text-mustard">
+                {activeSwatches && (
+                  <div
+                    data-testid="theme-palette-swatches"
+                    className="pt-2 flex flex-wrap items-center gap-2.5"
+                  >
+                    {activeSwatches.map((swatch) => (
+                      <div
+                        key={swatch.hex}
+                        className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate"
+                      >
                         <span
-                          className="w-3.5 h-3.5 rounded border border-black/20 aesthetic:border-mustard/40 inline-block"
+                          className="w-3.5 h-3.5 rounded border border-black/20 aesthetic:border-mustard/40 blush:border-blush-ink/25 linen:border-linen-ink/25 inline-block"
                           style={{ backgroundColor: swatch.hex }}
                         />
                         <span>{swatch.name}</span>
@@ -194,14 +228,17 @@ export const SettingsView: React.FC = () => {
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="pref-grid" className="block text-sm font-medium text-slate-900 dark:text-slate-100 aesthetic:text-eggnog">
+                <label
+                  htmlFor="pref-grid"
+                  className="block text-sm font-medium text-slate-900 dark:text-slate-100 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
+                >
                   Default Whiteboard Grid
                 </label>
                 <select
                   id="pref-grid"
                   value={draft.defaultGridType}
                   onChange={(e) => setDraft({ ...draft, defaultGridType: e.target.value as GridType })}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep text-slate-900 dark:text-slate-100 aesthetic:text-eggnog"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 text-slate-900 dark:text-slate-100 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
                 >
                   <option value="dots">Dots</option>
                   <option value="lines">Lines</option>
@@ -210,7 +247,10 @@ export const SettingsView: React.FC = () => {
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="pref-layout" className="block text-sm font-medium text-slate-900 dark:text-slate-100 aesthetic:text-eggnog">
+                <label
+                  htmlFor="pref-layout"
+                  className="block text-sm font-medium text-slate-900 dark:text-slate-100 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
+                >
                   Default Note Layout
                 </label>
                 <select
@@ -219,7 +259,7 @@ export const SettingsView: React.FC = () => {
                   onChange={(e) =>
                     setDraft({ ...draft, defaultNoteLayout: e.target.value as NoteLayoutMode })
                   }
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep text-slate-900 dark:text-slate-100 aesthetic:text-eggnog"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 text-slate-900 dark:text-slate-100 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
                 >
                   <option value="continuous">Continuous Mode</option>
                   <option value="page">Page Mode</option>
@@ -227,14 +267,17 @@ export const SettingsView: React.FC = () => {
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="pref-pagesize" className="block text-sm font-medium text-slate-900 dark:text-slate-100 aesthetic:text-eggnog">
+                <label
+                  htmlFor="pref-pagesize"
+                  className="block text-sm font-medium text-slate-900 dark:text-slate-100 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
+                >
                   Default Page Size
                 </label>
                 <select
                   id="pref-pagesize"
                   value={draft.defaultPageSize}
                   onChange={(e) => setDraft({ ...draft, defaultPageSize: e.target.value as PageSize })}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep text-slate-900 dark:text-slate-100 aesthetic:text-eggnog"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 text-slate-900 dark:text-slate-100 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
                 >
                   <option value="A4">A4 (210 × 297 mm)</option>
                   <option value="Letter">Letter (8.5 × 11 in)</option>
@@ -242,11 +285,11 @@ export const SettingsView: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15 flex justify-end">
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15 blush:border-blush-warm linen:border-linen-sand flex justify-end">
               <button
                 type="submit"
                 disabled={busy}
-                className="flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:hover:bg-mustard disabled:opacity-50 transition-colors cursor-pointer"
+                className="flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:hover:bg-mustard blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate disabled:opacity-50 transition-colors cursor-pointer"
               >
                 <Save className="w-4 h-4" />
                 <span>Save Preferences</span>
@@ -259,14 +302,17 @@ export const SettingsView: React.FC = () => {
           <div className="space-y-6">
             <form
               onSubmit={handleSavePrefs}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-white dark:bg-slate-900 aesthetic:bg-forest p-6 space-y-4"
+              className="rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/55 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream p-6 space-y-4"
             >
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
                 Autosave & Retention Policy
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
-                  <label htmlFor="autosave-debounce" className="block text-xs font-medium text-slate-600 dark:text-slate-400 aesthetic:text-mustard">
+                  <label
+                    htmlFor="autosave-debounce"
+                    className="block text-xs font-medium text-slate-600 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate"
+                  >
                     Debounce (ms)
                   </label>
                   <input
@@ -278,11 +324,14 @@ export const SettingsView: React.FC = () => {
                     onChange={(e) =>
                       setDraft({ ...draft, autosaveDebounceMs: Number(e.target.value) || 650 })
                     }
-                    className="w-full px-3 py-2 text-sm tabular-nums rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep text-slate-900 dark:text-slate-100 aesthetic:text-eggnog"
+                    className="w-full px-3 py-2 text-sm tabular-nums rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 text-slate-900 dark:text-slate-100 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="autosave-max" className="block text-xs font-medium text-slate-600 dark:text-slate-400 aesthetic:text-mustard">
+                  <label
+                    htmlFor="autosave-max"
+                    className="block text-xs font-medium text-slate-600 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate"
+                  >
                     Max Unsaved Interval (ms)
                   </label>
                   <input
@@ -294,11 +343,14 @@ export const SettingsView: React.FC = () => {
                     onChange={(e) =>
                       setDraft({ ...draft, autosaveMaxIntervalMs: Number(e.target.value) || 3000 })
                     }
-                    className="w-full px-3 py-2 text-sm tabular-nums rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep text-slate-900 dark:text-slate-100 aesthetic:text-eggnog"
+                    className="w-full px-3 py-2 text-sm tabular-nums rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 text-slate-900 dark:text-slate-100 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="backup-retention" className="block text-xs font-medium text-slate-600 dark:text-slate-400 aesthetic:text-mustard">
+                  <label
+                    htmlFor="backup-retention"
+                    className="block text-xs font-medium text-slate-600 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate"
+                  >
                     Max Historical Backups
                   </label>
                   <input
@@ -310,27 +362,27 @@ export const SettingsView: React.FC = () => {
                     onChange={(e) =>
                       setDraft({ ...draft, backupRetentionCount: Number(e.target.value) || 15 })
                     }
-                    className="w-full px-3 py-2 text-sm tabular-nums rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep text-slate-900 dark:text-slate-100 aesthetic:text-eggnog"
+                    className="w-full px-3 py-2 text-sm tabular-nums rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 text-slate-900 dark:text-slate-100 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
                   />
                 </div>
               </div>
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white dark:bg-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep hover:opacity-90 cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white dark:bg-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate hover:opacity-90 cursor-pointer"
                 >
                   Update Autosave Config
                 </button>
               </div>
             </form>
 
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-white dark:bg-slate-900 aesthetic:bg-forest p-6 space-y-4">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/55 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
                     Local Backup Snapshots
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 aesthetic:text-mustard">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
                     Create full offline archives of all boards, notes, notebooks, and embedded drawings.
                   </p>
                 </div>
@@ -340,13 +392,13 @@ export const SettingsView: React.FC = () => {
                     value={backupLabel}
                     onChange={(e) => setBackupLabel(e.target.value)}
                     aria-label="Backup label"
-                    className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep text-slate-900 dark:text-slate-100 aesthetic:text-eggnog"
+                    className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 text-slate-900 dark:text-slate-100 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
                   />
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => void handleCreateBackup()}
-                    className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:hover:bg-mustard cursor-pointer"
+                    className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:hover:bg-mustard blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate cursor-pointer"
                   >
                     Create Backup
                   </button>
@@ -354,18 +406,18 @@ export const SettingsView: React.FC = () => {
               </div>
 
               {backups.length === 0 ? (
-                <p className="text-sm text-slate-500 dark:text-slate-400 aesthetic:text-mustard/80 py-4">
+                <p className="text-sm text-slate-500 dark:text-slate-400 aesthetic:text-mustard/80 blush:text-blush-muted/80 linen:text-linen-slate/80 py-4">
                   No manual backups created yet.
                 </p>
               ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800 aesthetic:divide-mustard/15">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 aesthetic:divide-mustard/15 blush:divide-blush-warm linen:divide-linen-sand">
                   {backups.map((b) => (
                     <div key={b.id} className="py-3 flex items-center justify-between gap-4">
                       <div>
-                        <div className="text-sm font-medium text-slate-900 dark:text-slate-100 aesthetic:text-eggnog">
+                        <div className="text-sm font-medium text-slate-900 dark:text-slate-100 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
                           {b.label}
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 aesthetic:text-mustard/85 tabular-nums">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 aesthetic:text-mustard/85 blush:text-blush-muted/85 linen:text-linen-slate/90 tabular-nums">
                           {b.boardCount} boards · {b.noteCount} notes · {(b.fileSize / 1024).toFixed(1)} KB ·{' '}
                           {new Date(b.createdAt).toLocaleString()}
                         </div>
@@ -374,7 +426,7 @@ export const SettingsView: React.FC = () => {
                         type="button"
                         disabled={busy}
                         onClick={() => void handleRestoreBackup(b.id)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/30 hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised text-slate-800 dark:text-slate-200 aesthetic:text-eggnog cursor-pointer"
+                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/30 blush:border-blush-rose linen:border-linen-taupe/60 hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand text-slate-800 dark:text-slate-200 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Restore</span>
@@ -386,15 +438,20 @@ export const SettingsView: React.FC = () => {
             </div>
 
             {checkpoints.length > 0 && (
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-white dark:bg-slate-900 aesthetic:bg-forest p-6 space-y-3">
-                <h2 className="text-base font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/55 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream p-6 space-y-3">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
                   Active Recovery Checkpoints
                 </h2>
                 {checkpoints.map((c) => (
-                  <div key={c.id} className="flex items-center justify-between py-2 border-t border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15">
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between py-2 border-t border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15 blush:border-blush-warm linen:border-linen-sand"
+                  >
                     <div>
-                      <div className="text-sm font-medium aesthetic:text-eggnog">{c.title}</div>
-                      <div className="text-xs text-slate-500 aesthetic:text-mustard/85 tabular-nums">
+                      <div className="text-sm font-medium aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
+                        {c.title}
+                      </div>
+                      <div className="text-xs text-slate-500 aesthetic:text-mustard/85 blush:text-blush-muted/85 linen:text-linen-slate tabular-nums">
                         {c.documentType} · Rev {c.revision} · {new Date(c.createdAt).toLocaleString()}
                       </div>
                     </div>
@@ -402,14 +459,14 @@ export const SettingsView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void restoreCheckpoint(c.id)}
-                        className="px-3 py-1 text-xs rounded bg-blue-600 text-white aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:font-semibold cursor-pointer"
+                        className="px-3 py-1 text-xs rounded bg-blue-600 text-white aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:font-semibold blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream cursor-pointer"
                       >
                         Restore
                       </button>
                       <button
                         type="button"
                         onClick={() => void discardCheckpoint(c.id)}
-                        className="px-3 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 aesthetic:border-mustard/30 aesthetic:text-eggnog cursor-pointer"
+                        className="px-3 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 aesthetic:border-mustard/30 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink cursor-pointer"
                       >
                         Discard
                       </button>
@@ -423,14 +480,14 @@ export const SettingsView: React.FC = () => {
 
         {tab === 'diagnostics' && (
           <div className="space-y-6">
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-white dark:bg-slate-900 aesthetic:bg-forest p-6 flex items-center justify-between gap-4">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/55 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream p-6 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <HardDrive className="w-5 h-5 text-slate-500 aesthetic:text-copper" />
+                <HardDrive className="w-5 h-5 text-slate-500 aesthetic:text-copper blush:text-blush-accent linen:text-linen-ink" />
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
                     Local Storage & Managed Assets
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 aesthetic:text-mustard tabular-nums">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate tabular-nums">
                     {assets.length} deduplicated binary assets stored locally in SQLite + filesystem
                   </p>
                 </div>
@@ -438,38 +495,42 @@ export const SettingsView: React.FC = () => {
               <button
                 type="button"
                 onClick={handleExportLogs}
-                className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/30 aesthetic:text-eggnog hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/30 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Export Diagnostics</span>
               </button>
             </div>
 
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-white dark:bg-slate-900 aesthetic:bg-forest overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/55 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15 blush:border-blush-warm linen:border-linen-sand">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
                   Structured Local Event Logs
                 </h3>
               </div>
-              <div className="max-h-96 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 aesthetic:divide-mustard/15">
+              <div className="max-h-96 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 aesthetic:divide-mustard/15 blush:divide-blush-warm linen:divide-linen-sand">
                 {logs.map((log) => (
                   <div key={log.id} className="px-6 py-2.5 text-xs flex items-center justify-between gap-4 font-mono">
                     <div className="flex items-center gap-3 min-w-0">
                       <span
                         className={`font-semibold uppercase ${
                           log.severity === 'error'
-                            ? 'text-red-600 dark:text-red-400 aesthetic:text-copper'
+                            ? 'text-red-600 dark:text-red-400 aesthetic:text-copper blush:text-blush-accent-hover linen:text-linen-ink'
                             : log.severity === 'warn'
-                            ? 'text-amber-600 dark:text-amber-400 aesthetic:text-mustard'
-                            : 'text-slate-500 dark:text-slate-400 aesthetic:text-mustard/80'
+                            ? 'text-amber-600 dark:text-amber-400 aesthetic:text-mustard blush:text-blush-accent linen:text-linen-slate'
+                            : 'text-slate-500 dark:text-slate-400 aesthetic:text-mustard/80 blush:text-blush-muted linen:text-linen-slate'
                         }`}
                       >
                         {log.severity}
                       </span>
-                      <span className="text-slate-500 aesthetic:text-mustard/80">[{log.category}:{log.operation}]</span>
-                      <span className="text-slate-800 dark:text-slate-200 aesthetic:text-eggnog truncate">{log.message}</span>
+                      <span className="text-slate-500 aesthetic:text-mustard/80 blush:text-blush-muted linen:text-linen-slate">
+                        [{log.category}:{log.operation}]
+                      </span>
+                      <span className="text-slate-800 dark:text-slate-200 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink truncate">
+                        {log.message}
+                      </span>
                     </div>
-                    <span className="text-slate-400 aesthetic:text-mustard/75 tabular-nums shrink-0">
+                    <span className="text-slate-400 aesthetic:text-mustard/75 blush:text-blush-muted/80 linen:text-linen-slate/80 tabular-nums shrink-0">
                       {new Date(log.timestamp).toLocaleTimeString()}
                     </span>
                   </div>
@@ -483,9 +544,9 @@ export const SettingsView: React.FC = () => {
           <div className="space-y-6">
             <PWAInstallButton variant="card" />
 
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-white dark:bg-slate-900 aesthetic:bg-forest p-6 space-y-6">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/55 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream p-6 space-y-6">
               <div className="space-y-2">
-                <h2 className="text-base font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
                   Whiteboard Keyboard Shortcuts
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
@@ -501,9 +562,14 @@ export const SettingsView: React.FC = () => {
                     ['Ctrl+D', 'Duplicate selected object'],
                     ['Delete / Backspace', 'Remove selected object'],
                   ].map(([key, desc]) => (
-                    <div key={key} className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15">
-                      <span className="text-slate-700 dark:text-slate-300 aesthetic:text-eggnog">{desc}</span>
-                      <kbd className="px-2 py-0.5 text-xs font-mono rounded bg-slate-100 dark:bg-slate-800 aesthetic:bg-forest-deep text-slate-800 dark:text-slate-200 aesthetic:text-mustard border border-transparent aesthetic:border-mustard/25">
+                    <div
+                      key={key}
+                      className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15 blush:border-blush-warm linen:border-linen-sand"
+                    >
+                      <span className="text-slate-700 dark:text-slate-300 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
+                        {desc}
+                      </span>
+                      <kbd className="px-2 py-0.5 text-xs font-mono rounded bg-slate-100 dark:bg-slate-800 aesthetic:bg-forest-deep blush:bg-blush-soft linen:bg-linen-sand text-slate-800 dark:text-slate-200 aesthetic:text-mustard blush:text-blush-ink linen:text-linen-ink border border-transparent aesthetic:border-mustard/25 blush:border-blush-rose/80 linen:border-linen-taupe/50">
                         {key}
                       </kbd>
                     </div>
@@ -511,11 +577,11 @@ export const SettingsView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15 space-y-1">
-                <div className="text-sm font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog">
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15 blush:border-blush-warm linen:border-linen-sand space-y-1">
+                <div className="text-sm font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
                   Creative Space v1.0.0
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 aesthetic:text-mustard">
+                <p className="text-xs text-slate-500 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
                   Offline-first local SQLite architecture. Zero cloud lock-in. Think. Write. Draw. Create.
                 </p>
               </div>

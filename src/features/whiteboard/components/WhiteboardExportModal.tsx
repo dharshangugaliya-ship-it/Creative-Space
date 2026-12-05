@@ -134,18 +134,18 @@ export const WhiteboardExportModal: React.FC<WhiteboardExportModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Export and Import Whiteboard"
-      className="fixed inset-0 z-50 bg-slate-950/50 aesthetic:bg-forest-deep/75 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/50 aesthetic:bg-forest-deep/75 blush:bg-blush-ink/35 linen:bg-linen-ink/40 flex items-center justify-center p-4"
     >
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/30 bg-white dark:bg-slate-900 aesthetic:bg-forest p-6 space-y-5 shadow-xl">
+      <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/30 blush:border-blush-rose linen:border-linen-taupe/60 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream p-6 space-y-5 shadow-xl">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white aesthetic:text-eggnog">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
             Export & Import Board
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close export modal"
-            className="p-1.5 rounded-lg text-slate-500 aesthetic:text-mustard hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -153,13 +153,17 @@ export const WhiteboardExportModal: React.FC<WhiteboardExportModalProps> = ({
 
         <div className="space-y-3 text-sm">
           <div className="flex items-center justify-between">
-            <span className="text-slate-700 dark:text-slate-300 aesthetic:text-eggnog font-medium">Export Scope</span>
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 aesthetic:bg-forest-deep">
+            <span className="text-slate-700 dark:text-slate-300 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink font-medium">
+              Export Scope
+            </span>
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 aesthetic:bg-forest-deep blush:bg-blush-soft linen:bg-linen-sand/60">
               <button
                 type="button"
                 onClick={() => setScope('all')}
                 className={`px-3 py-1 text-xs rounded-md cursor-pointer ${
-                  scope === 'all' ? 'bg-white dark:bg-slate-900 aesthetic:bg-copper aesthetic:text-forest-deep font-medium shadow-sm' : 'text-slate-600 dark:text-slate-400 aesthetic:text-mustard'
+                  scope === 'all'
+                    ? 'bg-white dark:bg-slate-900 aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream font-medium shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate'
                 }`}
               >
                 Entire Board
@@ -169,7 +173,9 @@ export const WhiteboardExportModal: React.FC<WhiteboardExportModalProps> = ({
                 disabled={selectedIds.length === 0}
                 onClick={() => setScope('selection')}
                 className={`px-3 py-1 text-xs rounded-md disabled:opacity-40 cursor-pointer ${
-                  scope === 'selection' ? 'bg-white dark:bg-slate-900 aesthetic:bg-copper aesthetic:text-forest-deep font-medium shadow-sm' : 'text-slate-600 dark:text-slate-400 aesthetic:text-mustard'
+                  scope === 'selection'
+                    ? 'bg-white dark:bg-slate-900 aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream font-medium shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate'
                 }`}
               >
                 Selection ({selectedIds.length})
@@ -178,22 +184,26 @@ export const WhiteboardExportModal: React.FC<WhiteboardExportModalProps> = ({
           </div>
 
           <label className="flex items-center justify-between cursor-pointer">
-            <span className="text-slate-700 dark:text-slate-300 aesthetic:text-eggnog font-medium">Include Canvas Background</span>
+            <span className="text-slate-700 dark:text-slate-300 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink font-medium">
+              Include Canvas Background
+            </span>
             <input
               type="checkbox"
               checked={includeBackground}
               onChange={(e) => setIncludeBackground(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-300 aesthetic:border-mustard/30"
+              className="w-4 h-4 rounded border-slate-300 aesthetic:border-mustard/30 blush:border-blush-rose linen:border-linen-taupe"
             />
           </label>
 
           <div className="flex items-center justify-between">
-            <span className="text-slate-700 dark:text-slate-300 aesthetic:text-eggnog font-medium">PDF Orientation</span>
+            <span className="text-slate-700 dark:text-slate-300 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink font-medium">
+              PDF Orientation
+            </span>
             <select
               aria-label="PDF orientation"
               value={pdfOrientation}
               onChange={(e) => setPdfOrientation(e.target.value as 'landscape' | 'portrait')}
-              className="px-2.5 py-1 text-xs rounded-md border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep aesthetic:text-eggnog"
+              className="px-2.5 py-1 text-xs rounded-md border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
             >
               <option value="landscape">Landscape</option>
               <option value="portrait">Portrait</option>
@@ -202,7 +212,7 @@ export const WhiteboardExportModal: React.FC<WhiteboardExportModalProps> = ({
         </div>
 
         {error && (
-          <div className="p-3 text-xs rounded-lg bg-red-50 dark:bg-red-950/40 aesthetic:bg-garnet/60 text-red-700 dark:text-red-300 aesthetic:text-eggnog border border-red-200 dark:border-red-800 aesthetic:border-copper/50">
+          <div className="p-3 text-xs rounded-lg bg-red-50 dark:bg-red-950/40 aesthetic:bg-garnet/60 blush:bg-blush-soft linen:bg-linen-sand text-red-700 dark:text-red-300 aesthetic:text-eggnog blush:text-blush-accent-hover linen:text-linen-ink border border-red-200 dark:border-red-800 aesthetic:border-copper/50 blush:border-blush-rose linen:border-linen-taupe">
             {error}
           </div>
         )}
@@ -212,7 +222,7 @@ export const WhiteboardExportModal: React.FC<WhiteboardExportModalProps> = ({
             type="button"
             disabled={busy}
             onClick={() => void handleExportPngOrJpg('png')}
-            className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 aesthetic:text-eggnog hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export PNG</span>
@@ -221,7 +231,7 @@ export const WhiteboardExportModal: React.FC<WhiteboardExportModalProps> = ({
             type="button"
             disabled={busy}
             onClick={() => void handleExportPngOrJpg('jpeg')}
-            className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 aesthetic:text-eggnog hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export JPG</span>
@@ -230,7 +240,7 @@ export const WhiteboardExportModal: React.FC<WhiteboardExportModalProps> = ({
             type="button"
             disabled={busy}
             onClick={handleExportSvg}
-            className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 aesthetic:text-eggnog hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export SVG</span>
@@ -239,7 +249,7 @@ export const WhiteboardExportModal: React.FC<WhiteboardExportModalProps> = ({
             type="button"
             disabled={busy}
             onClick={() => void handleExportPdf()}
-            className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 aesthetic:text-eggnog hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export PDF</span>
@@ -248,15 +258,15 @@ export const WhiteboardExportModal: React.FC<WhiteboardExportModalProps> = ({
             type="button"
             disabled={busy}
             onClick={handleExportJson}
-            className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:hover:bg-mustard aesthetic:font-semibold cursor-pointer col-span-2 sm:col-span-2"
+            className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:hover:bg-mustard blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate aesthetic:font-semibold cursor-pointer col-span-2 sm:col-span-2"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export JSON (Editable)</span>
           </button>
         </div>
 
-        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15 flex items-center justify-between">
-          <span className="text-xs text-slate-500 dark:text-slate-400 aesthetic:text-mustard">
+        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15 blush:border-blush-warm linen:border-linen-sand flex items-center justify-between">
+          <span className="text-xs text-slate-500 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
             Import a saved Creative Space JSON board
           </span>
           <input
@@ -270,7 +280,7 @@ export const WhiteboardExportModal: React.FC<WhiteboardExportModalProps> = ({
             type="button"
             disabled={busy}
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 aesthetic:text-eggnog hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
             <span>Import JSON</span>

@@ -61,9 +61,17 @@ export function applyThemeToDom(theme: ThemeMode): void {
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-color-scheme: dark)').matches;
   const isAesthetic = theme === 'aesthetic';
-  const shouldBeDark = !isAesthetic && (theme === 'dark' || (theme === 'system' && prefersDark));
+  const isBlush = theme === 'blush';
+  const isLinen = theme === 'linen';
+  const shouldBeDark =
+    !isAesthetic &&
+    !isBlush &&
+    !isLinen &&
+    (theme === 'dark' || (theme === 'system' && prefersDark));
   root.classList.toggle('dark', shouldBeDark);
   root.classList.toggle('aesthetic', isAesthetic);
+  root.classList.toggle('blush', isBlush);
+  root.classList.toggle('linen', isLinen);
 
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {

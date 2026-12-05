@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant aesthetic (&:where(.aesthetic, .aesthetic *));
+@custom-variant blush (&:where(.blush, .blush *));
+@custom-variant linen (&:where(.linen, .linen *));
 
 @theme {
   --color-eggnog: #FBEDC3;
@@ -10,6 +12,22 @@
   --color-forest: #1E3226;
   --color-forest-deep: #15241B;
   --color-forest-raised: #263E30;
+
+  --color-blush-rose: #DEC3C3;
+  --color-blush-warm: #E7D3D3;
+  --color-blush-soft: #F0E4E4;
+  --color-blush-mist: #F9F4F4;
+  --color-blush-ink: #3B2629;
+  --color-blush-muted: #6E4E52;
+  --color-blush-accent: #7D4E52;
+  --color-blush-accent-hover: #643B3F;
+
+  --color-linen-cream: #FAF7F2;
+  --color-linen-canvas: #F1E9DE;
+  --color-linen-sand: #E3D6C6;
+  --color-linen-taupe: #B8A48A;
+  --color-linen-slate: #5B5B5F;
+  --color-linen-ink: #1B1C1F;
 }
 
 @layer base {
@@ -56,6 +74,14 @@
 
 .aesthetic [data-testid="notes-layout-page"] .tiptap-editor-root .ProseMirror p.is-editor-empty:first-child::before {
   color: rgba(30, 50, 38, 0.45);
+}
+
+.blush .tiptap-editor-root .ProseMirror p.is-editor-empty:first-child::before {
+  color: rgba(110, 78, 82, 0.55);
+}
+
+.linen .tiptap-editor-root .ProseMirror p.is-editor-empty:first-child::before {
+  color: rgba(91, 91, 95, 0.55);
 }
 
 .tiptap-editor-root .ProseMirror h1 {
@@ -145,6 +171,16 @@
   color: #762908;
 }
 
+.blush .tiptap-editor-root .ProseMirror blockquote {
+  border-left-color: #DEC3C3;
+  color: #6E4E52;
+}
+
+.linen .tiptap-editor-root .ProseMirror blockquote {
+  border-left-color: #B8A48A;
+  color: #5B5B5F;
+}
+
 .tiptap-editor-root .ProseMirror pre {
   background: #0f172a;
   color: #e2e8f0;
@@ -176,6 +212,16 @@
 .aesthetic [data-testid="notes-layout-page"] .tiptap-editor-root .ProseMirror code {
   background: rgba(194, 126, 53, 0.18);
   color: #762908;
+}
+
+.blush .tiptap-editor-root .ProseMirror code {
+  background: #F0E4E4;
+  color: #643B3F;
+}
+
+.linen .tiptap-editor-root .ProseMirror code {
+  background: rgba(227, 214, 198, 0.6);
+  color: #1B1C1F;
 }
 
 .tiptap-editor-root .ProseMirror pre code {
@@ -236,6 +282,26 @@
   color: #1E3226;
 }
 
+.blush .tiptap-editor-root .ProseMirror td,
+.blush .tiptap-editor-root .ProseMirror th {
+  border-color: #DEC3C3;
+}
+
+.blush .tiptap-editor-root .ProseMirror th {
+  background-color: #F0E4E4;
+  color: #3B2629;
+}
+
+.linen .tiptap-editor-root .ProseMirror td,
+.linen .tiptap-editor-root .ProseMirror th {
+  border-color: #E3D6C6;
+}
+
+.linen .tiptap-editor-root .ProseMirror th {
+  background-color: #E3D6C6;
+  color: #1B1C1F;
+}
+
 .tiptap-editor-root .ProseMirror .selectedCell:after {
   background: rgba(37, 99, 235, 0.15);
   content: "";
@@ -250,6 +316,14 @@
 
 .aesthetic .tiptap-editor-root .ProseMirror .selectedCell:after {
   background: rgba(194, 126, 53, 0.22);
+}
+
+.blush .tiptap-editor-root .ProseMirror .selectedCell:after {
+  background: rgba(125, 78, 82, 0.16);
+}
+
+.linen .tiptap-editor-root .ProseMirror .selectedCell:after {
+  background: rgba(184, 164, 138, 0.25);
 }
 
 .tiptap-editor-root .ProseMirror img {
@@ -275,4 +349,12 @@
 
 .aesthetic [data-testid="notes-layout-page"] .tiptap-editor-root .ProseMirror a {
   color: #762908;
+}
+
+.blush .tiptap-editor-root .ProseMirror a {
+  color: #7D4E52;
+}
+
+.linen .tiptap-editor-root .ProseMirror a {
+  color: #1B1C1F;
 }

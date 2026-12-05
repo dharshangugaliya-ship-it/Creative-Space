@@ -24,7 +24,7 @@ export const PageBreakNode = Node.create({
       mergeAttributes(HTMLAttributes, {
         'data-page-break': 'true',
         class:
-          'my-6 border-t-2 border-dashed border-slate-300 dark:border-slate-700 aesthetic:border-copper/60 pt-1 text-center text-[11px] font-mono text-slate-400 aesthetic:text-mustard select-none',
+          'my-6 border-t-2 border-dashed border-slate-300 dark:border-slate-700 aesthetic:border-copper/60 blush:border-blush-rose linen:border-linen-taupe pt-1 text-center text-[11px] font-mono text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate select-none',
       }),
       'Page Break',
     ];
