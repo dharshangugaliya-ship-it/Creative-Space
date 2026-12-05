@@ -1,5 +1,6 @@
 import express from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import { ZodError } from 'zod';
@@ -337,11 +338,53 @@ async function startServer() {
     res.json(service.listLogs(limit));
   });
 
+  const httpServer = http.createServer(app);
+
   // Vite Dev Middleware or Static Production Dist
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
+    const disableHmr = process.env.DISABLE_HMR === 'true';
+    if (disableHmr) {
+      app.get('/@vite/client', (_req, res) => {
+        res.type('application/javascript');
+        res.send(
+          [
+            'const sheetsMap = new Map();',
+            'export function updateStyle(id, content) {',
+            '  if (typeof document === "undefined") return;',
+            '  let style = sheetsMap.get(id) || document.querySelector(`style[data-vite-dev-id="${CSS.escape(id)}"]`);',
+            '  if (!style) {',
+            '    style = document.createElement("style");',
+            '    style.setAttribute("type", "text/css");',
+            '    style.setAttribute("data-vite-dev-id", id);',
+            '    style.textContent = content;',
+            '    document.head.appendChild(style);',
+            '  } else if (style.textContent !== content) {',
+            '    style.textContent = content;',
+            '  }',
+            '  sheetsMap.set(id, style);',
+            '}',
+            'export function removeStyle(id) {',
+            '  if (typeof document === "undefined") return;',
+            '  const style = sheetsMap.get(id) || document.querySelector(`style[data-vite-dev-id="${CSS.escape(id)}"]`);',
+            '  if (style) { style.remove(); sheetsMap.delete(id); }',
+            '}',
+            'export function createHotContext() {',
+            '  return { data: {}, accept(){}, dispose(){}, prune(){}, invalidate(){}, decline(){}, on(){}, off(){}, send(){} };',
+            '}',
+            'export function injectQuery(url) { return url; }',
+            'export class ErrorOverlay {}',
+          ].join('\n'),
+        );
+      });
+    }
+
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: disableHmr ? false : { server: httpServer },
+        ws: disableHmr ? false : { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -359,13 +402,13 @@ async function startServer() {
   }
 
   const PORT = Number(process.env.PORT || 3000);
-  const server = app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Creative Space running on http://localhost:${PORT}`);
   });
 
   const shutdown = () => {
     service.addLog('info', 'lifecycle', 'shutdown', 'Creative Space server shutting down');
-    server.close(() => {
+    httpServer.close(() => {
       db.close();
       process.exit(0);
     });
