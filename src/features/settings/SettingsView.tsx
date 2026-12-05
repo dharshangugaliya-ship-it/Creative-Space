@@ -9,6 +9,7 @@ import {
   Sliders,
   Terminal,
 } from 'lucide-react';
+import { PWAInstallButton } from '../../components/common/PWAInstallButton';
 import { workspaceApi } from '../../services/api';
 import type {
   AppSettings,
@@ -479,41 +480,45 @@ export const SettingsView: React.FC = () => {
         )}
 
         {tab === 'shortcuts' && (
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-white dark:bg-slate-900 aesthetic:bg-forest p-6 space-y-6">
-            <div className="space-y-2">
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog">
-                Whiteboard Keyboard Shortcuts
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                {[
-                  ['V', 'Select & Move tool'],
-                  ['H / Space+Drag', 'Pan infinite canvas'],
-                  ['P', 'Freehand Pen tool'],
-                  ['E', 'Eraser tool'],
-                  ['R / O', 'Rectangle / Ellipse shape'],
-                  ['A / L', 'Arrow / Connector line'],
-                  ['S / T / F', 'Sticky Note / Text / Frame'],
-                  ['Ctrl+Z / Ctrl+Y', 'Undo / Redo'],
-                  ['Ctrl+D', 'Duplicate selected object'],
-                  ['Delete / Backspace', 'Remove selected object'],
-                ].map(([key, desc]) => (
-                  <div key={key} className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15">
-                    <span className="text-slate-700 dark:text-slate-300 aesthetic:text-eggnog">{desc}</span>
-                    <kbd className="px-2 py-0.5 text-xs font-mono rounded bg-slate-100 dark:bg-slate-800 aesthetic:bg-forest-deep text-slate-800 dark:text-slate-200 aesthetic:text-mustard border border-transparent aesthetic:border-mustard/25">
-                      {key}
-                    </kbd>
-                  </div>
-                ))}
-              </div>
-            </div>
+          <div className="space-y-6">
+            <PWAInstallButton variant="card" />
 
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15 space-y-1">
-              <div className="text-sm font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog">
-                Creative Space v1.0.0
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 aesthetic:border-mustard/25 bg-white dark:bg-slate-900 aesthetic:bg-forest p-6 space-y-6">
+              <div className="space-y-2">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog">
+                  Whiteboard Keyboard Shortcuts
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                  {[
+                    ['V', 'Select & Move tool'],
+                    ['H / Space+Drag', 'Pan infinite canvas'],
+                    ['P', 'Freehand Pen tool'],
+                    ['E', 'Eraser tool'],
+                    ['R / O', 'Rectangle / Ellipse shape'],
+                    ['A / L', 'Arrow / Connector line'],
+                    ['S / T / F', 'Sticky Note / Text / Frame'],
+                    ['Ctrl+Z / Ctrl+Y', 'Undo / Redo'],
+                    ['Ctrl+D', 'Duplicate selected object'],
+                    ['Delete / Backspace', 'Remove selected object'],
+                  ].map(([key, desc]) => (
+                    <div key={key} className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15">
+                      <span className="text-slate-700 dark:text-slate-300 aesthetic:text-eggnog">{desc}</span>
+                      <kbd className="px-2 py-0.5 text-xs font-mono rounded bg-slate-100 dark:bg-slate-800 aesthetic:bg-forest-deep text-slate-800 dark:text-slate-200 aesthetic:text-mustard border border-transparent aesthetic:border-mustard/25">
+                        {key}
+                      </kbd>
+                    </div>
+                  ))}
+                </div>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 aesthetic:text-mustard">
-                Offline-first local SQLite architecture. Zero cloud lock-in. Think. Write. Draw. Create.
-              </p>
+
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15 space-y-1">
+                <div className="text-sm font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog">
+                  Creative Space v1.0.0
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 aesthetic:text-mustard">
+                  Offline-first local SQLite architecture. Zero cloud lock-in. Think. Write. Draw. Create.
+                </p>
+              </div>
             </div>
           </div>
         )}

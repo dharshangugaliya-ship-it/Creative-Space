@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { AppHeader } from './components/common/AppHeader';
+import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { DashboardView } from './features/dashboard/DashboardView';
 import { NotesWorkspace } from './features/notes/NotesWorkspace';
 import { SettingsView } from './features/settings/SettingsView';
@@ -66,6 +67,7 @@ export default function App() {
           </button>
         </div>
       )}
+      <OfflineIndicator />
     </div>
   );
 }

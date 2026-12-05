@@ -8,6 +8,7 @@ import type {
   ThemeMode,
 } from '../shared/types';
 import { workspaceApi } from '../services/api';
+import { getThemeBarColor } from '../utils/pwa';
 
 export type ActiveRoute = 'dashboard' | 'whiteboard' | 'notes' | 'settings';
 
@@ -63,6 +64,11 @@ export function applyThemeToDom(theme: ThemeMode): void {
   const shouldBeDark = !isAesthetic && (theme === 'dark' || (theme === 'system' && prefersDark));
   root.classList.toggle('dark', shouldBeDark);
   root.classList.toggle('aesthetic', isAesthetic);
+
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', getThemeBarColor(theme, prefersDark));
+  }
 }
 
 export const useAppStore = create<AppState>((set, get) => ({

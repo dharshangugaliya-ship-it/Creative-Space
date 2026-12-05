@@ -1,5 +1,6 @@
 import React from 'react';
 import { useAppStore, type ActiveRoute } from '../../stores/useAppStore';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export const AppHeader: React.FC = () => {
   const { route, navigate, createAndOpenBoard } = useAppStore();
@@ -42,7 +43,8 @@ export const AppHeader: React.FC = () => {
         })}
       </nav>
 
-      <div className="shrink-0">
+      <div className="flex items-center gap-3 shrink-0">
+        <PWAInstallButton variant="header" />
         <button
           type="button"
           onClick={() => void createAndOpenBoard('New Board')}
