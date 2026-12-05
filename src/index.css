@@ -1,0 +1,278 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant aesthetic (&:where(.aesthetic, .aesthetic *));
+
+@theme {
+  --color-eggnog: #FBEDC3;
+  --color-mustard: #CCB363;
+  --color-copper: #C27E35;
+  --color-garnet: #762908;
+  --color-forest: #1E3226;
+  --color-forest-deep: #15241B;
+  --color-forest-raised: #263E30;
+}
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono, code, pre {
+    font-family: var(--font-mono);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tiptap Editor Styling */
+.tiptap-editor-root .ProseMirror {
+  outline: none;
+  min-height: 100%;
+}
+
+.tiptap-editor-root .ProseMirror p.is-editor-empty:first-child::before {
+  color: #94a3b8;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.aesthetic [data-testid="notes-layout-continuous"] .tiptap-editor-root .ProseMirror p.is-editor-empty:first-child::before {
+  color: rgba(204, 179, 99, 0.55);
+}
+
+.aesthetic [data-testid="notes-layout-page"] .tiptap-editor-root .ProseMirror p.is-editor-empty:first-child::before {
+  color: rgba(30, 50, 38, 0.45);
+}
+
+.tiptap-editor-root .ProseMirror h1 {
+  font-family: var(--font-display);
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.tiptap-editor-root .ProseMirror h2 {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 600;
+  line-height: 1.3;
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.tiptap-editor-root .ProseMirror h3 {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-top: 1rem;
+  margin-bottom: 0.4rem;
+}
+
+.tiptap-editor-root .ProseMirror p {
+  margin-bottom: 0.65rem;
+}
+
+.tiptap-editor-root .ProseMirror ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.tiptap-editor-root .ProseMirror ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.tiptap-editor-root .ProseMirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.25rem;
+}
+
+.tiptap-editor-root .ProseMirror ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.tiptap-editor-root .ProseMirror ul[data-type="taskList"] li > label {
+  margin-top: 0.2rem;
+  user-select: none;
+}
+
+.tiptap-editor-root .ProseMirror ul[data-type="taskList"] li > div {
+  flex: 1;
+}
+
+.tiptap-editor-root .ProseMirror blockquote {
+  border-left: 3px solid #cbd5e1;
+  padding-left: 1rem;
+  margin: 1rem 0;
+  color: #475569;
+  font-style: italic;
+}
+
+.dark .tiptap-editor-root .ProseMirror blockquote {
+  border-left-color: #334155;
+  color: #94a3b8;
+}
+
+.aesthetic [data-testid="notes-layout-continuous"] .tiptap-editor-root .ProseMirror blockquote {
+  border-left-color: #C27E35;
+  color: #CCB363;
+}
+
+.aesthetic [data-testid="notes-layout-page"] .tiptap-editor-root .ProseMirror blockquote {
+  border-left-color: #C27E35;
+  color: #762908;
+}
+
+.tiptap-editor-root .ProseMirror pre {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: 0.5rem;
+  padding: 0.875rem 1rem;
+  margin: 0.875rem 0;
+  overflow-x: auto;
+  font-size: 0.875rem;
+}
+
+.aesthetic .tiptap-editor-root .ProseMirror pre {
+  background: #0f1b14;
+  color: #FBEDC3;
+  border: 1px solid rgba(204, 179, 99, 0.25);
+}
+
+.tiptap-editor-root .ProseMirror code {
+  background: rgba(148, 163, 184, 0.16);
+  border-radius: 0.25rem;
+  padding: 0.1rem 0.3rem;
+  font-size: 0.875em;
+}
+
+.aesthetic [data-testid="notes-layout-continuous"] .tiptap-editor-root .ProseMirror code {
+  background: rgba(204, 179, 99, 0.18);
+  color: #FBEDC3;
+}
+
+.aesthetic [data-testid="notes-layout-page"] .tiptap-editor-root .ProseMirror code {
+  background: rgba(194, 126, 53, 0.18);
+  color: #762908;
+}
+
+.tiptap-editor-root .ProseMirror pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.tiptap-editor-root .ProseMirror table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 1rem 0;
+  overflow: hidden;
+}
+
+.tiptap-editor-root .ProseMirror td,
+.tiptap-editor-root .ProseMirror th {
+  border: 1px solid #cbd5e1;
+  box-sizing: border-box;
+  min-width: 1em;
+  padding: 0.45rem 0.65rem;
+  position: relative;
+  vertical-align: top;
+}
+
+.dark .tiptap-editor-root .ProseMirror td,
+.dark .tiptap-editor-root .ProseMirror th {
+  border-color: #334155;
+}
+
+.aesthetic [data-testid="notes-layout-continuous"] .tiptap-editor-root .ProseMirror td,
+.aesthetic [data-testid="notes-layout-continuous"] .tiptap-editor-root .ProseMirror th {
+  border-color: rgba(204, 179, 99, 0.3);
+}
+
+.aesthetic [data-testid="notes-layout-page"] .tiptap-editor-root .ProseMirror td,
+.aesthetic [data-testid="notes-layout-page"] .tiptap-editor-root .ProseMirror th {
+  border-color: rgba(30, 50, 38, 0.28);
+}
+
+.tiptap-editor-root .ProseMirror th {
+  background-color: #f1f5f9;
+  font-weight: 600;
+  text-align: left;
+}
+
+.dark .tiptap-editor-root .ProseMirror th {
+  background-color: #1e293b;
+}
+
+.aesthetic [data-testid="notes-layout-continuous"] .tiptap-editor-root .ProseMirror th {
+  background-color: #1E3226;
+  color: #FBEDC3;
+}
+
+.aesthetic [data-testid="notes-layout-page"] .tiptap-editor-root .ProseMirror th {
+  background-color: rgba(204, 179, 99, 0.32);
+  color: #1E3226;
+}
+
+.tiptap-editor-root .ProseMirror .selectedCell:after {
+  background: rgba(37, 99, 235, 0.15);
+  content: "";
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+}
+
+.aesthetic .tiptap-editor-root .ProseMirror .selectedCell:after {
+  background: rgba(194, 126, 53, 0.22);
+}
+
+.tiptap-editor-root .ProseMirror img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.tiptap-editor-root .ProseMirror a {
+  color: #2563eb;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.dark .tiptap-editor-root .ProseMirror a {
+  color: #60a5fa;
+}
+
+.aesthetic [data-testid="notes-layout-continuous"] .tiptap-editor-root .ProseMirror a {
+  color: #CCB363;
+}
+
+.aesthetic [data-testid="notes-layout-page"] .tiptap-editor-root .ProseMirror a {
+  color: #762908;
+}

@@ -1,0 +1,1914 @@
+# CREATIVE SPACE
+## MASTER ENGINEERING, ARCHITECTURE & IMPLEMENTATION PROMPT
+
+**Product:** Creative Space  
+**Platform:** Windows Desktop  
+**Product Type:** Offline-first personal productivity and creative workspace  
+**Primary Environments:** Whiteboard and Notes  
+**Tagline:** Think. Write. Draw. Create.
+
+---
+
+# PART 1: PRODUCT VISION AND NON-NEGOTIABLE REQUIREMENTS
+
+## 1.1 Product vision
+
+Build Creative Space, a polished, reliable, lightweight Windows desktop application that combines two powerful creative environments into one unified application.
+
+The application must have exactly two primary working environments:
+
+### ENVIRONMENT 1: WHITEBOARD
+
+A powerful infinite visual workspace where users can:
+
+- Draw freely.
+- Brainstorm ideas.
+- Create mind maps.
+- Build flowcharts.
+- Add shapes and connectors.
+- Insert images.
+- Create sticky notes.
+- Organize visual information.
+- Export boards in multiple formats.
+
+### ENVIRONMENT 2: NOTES
+
+A comprehensive document editor combining:
+
+- Microsoft Word-style rich-text editing.
+- Notion-style document organization.
+- Digital diary functionality.
+- Whiteboard-style drawing and diagram creation.
+
+Users must be able to write documents, create tables, insert images, draw diagrams and edit embedded drawings without leaving their document.
+
+**CRITICAL REQUIREMENT:** Drawings inserted into Notes must remain independently editable after saving, closing and reopening the application. They must never be implemented as permanently flattened screenshots.
+
+## 1.2 Product principles
+
+Every implementation decision must follow these principles:
+
+1. Offline first.
+2. Local ownership of user data.
+3. Reliability before feature quantity.
+4. Smooth and responsive interaction.
+5. Consistent visual design.
+6. Modular and maintainable architecture.
+7. No fake functionality.
+8. No unnecessary complexity.
+9. Backward-compatible document storage.
+10. Every completed feature must have verifiable tests.
+
+## 1.3 Non-negotiable requirements
+
+- No mandatory internet connection.
+- No user registration.
+- No cloud dependency.
+- No mandatory subscription.
+- No external account.
+- No remote database.
+- No uploading private documents.
+- No fake buttons.
+- No placeholder functionality presented as finished.
+- No loss of user-created content during application updates.
+
+The application must continue functioning without an internet connection after installation.
+
+---
+
+# PART 2: TECHNOLOGY STACK
+
+Use a modular Electron architecture.
+
+## 2.1 Required technologies
+
+| Technology | Responsibility |
+|---|---|
+| Electron | Desktop application runtime |
+| React | UI development |
+| TypeScript | Strong typing |
+| Vite | Development and bundling |
+| Tailwind CSS | Styling |
+| Zustand | UI and application state |
+| Tiptap | Rich-text editing |
+| SQLite | Persistent application database |
+| Fabric.js or Konva | Whiteboard rendering and interaction |
+| Zod | Runtime data validation |
+| Vitest | Unit and integration testing |
+| Playwright | End-to-end testing |
+| Electron Builder | Windows packaging |
+
+Select one whiteboard rendering library after evaluating object serialization, interaction performance, editing capabilities and long-term maintainability.
+
+Do not introduce multiple competing rendering engines without a documented technical reason.
+
+## 2.2 Runtime requirements
+
+- Use a supported Node.js LTS release.
+- Pin the Electron version.
+- Pin all production and development dependencies.
+- Maintain package-lock.json.
+- Record the exact versions used in the project.
+- Avoid floating dependency versions.
+- Use a reproducible installation process.
+- Document any native module compatibility requirements.
+
+Use the same tested Electron version for development, testing and release builds.
+
+## 2.3 Database strategy
+
+Use SQLite as the authoritative persistent storage system.
+
+Use IndexedDB only where it provides a clearly justified benefit, not as an unnecessary second source of truth.
+
+All important document persistence operations must be controlled through the main process.
+
+---
+
+# PART 3: PROJECT ARCHITECTURE
+
+Establish a modular architecture before implementing product features.
+
+## 3.1 Required project structure
+
+Use the following organization as the architectural baseline:
+
+```text
+creative-space/
+│
+├── electron/
+│   ├── main/
+│   │   ├── main.ts
+│   │   ├── window.ts
+│   │   ├── menu.ts
+│   │   └── lifecycle.ts
+│   │
+│   ├── preload/
+│   │   ├── index.ts
+│   │   └── api.ts
+│   │
+│   ├── ipc/
+│   │   ├── handlers/
+│   │   ├── validators/
+│   │   └── channels.ts
+│   │
+│   ├── database/
+│   │   ├── connection.ts
+│   │   ├── migrations/
+│   │   ├── repositories/
+│   │   └── schema.ts
+│   │
+│   ├── services/
+│   │   ├── document-service.ts
+│   │   ├── whiteboard-service.ts
+│   │   ├── notes-service.ts
+│   │   ├── asset-service.ts
+│   │   ├── backup-service.ts
+│   │   ├── recovery-service.ts
+│   │   ├── export-service.ts
+│   │   └── import-service.ts
+│   │
+│   └── security/
+│       ├── file-validation.ts
+│       ├── path-validation.ts
+│       └── ipc-security.ts
+│
+├── src/
+│   ├── app/
+│   │   ├── App.tsx
+│   │   ├── routes.tsx
+│   │   └── providers/
+│   │
+│   ├── components/
+│   │   ├── common/
+│   │   ├── dialogs/
+│   │   ├── menus/
+│   │   └── tooltips/
+│   │
+│   ├── features/
+│   │   ├── dashboard/
+│   │   │
+│   │   ├── whiteboard/
+│   │   │   ├── components/
+│   │   │   ├── tools/
+│   │   │   ├── rendering/
+│   │   │   ├── objects/
+│   │   │   ├── history/
+│   │   │   ├── navigation/
+│   │   │   └── services/
+│   │   │
+│   │   ├── notes/
+│   │   │   ├── editor/
+│   │   │   ├── extensions/
+│   │   │   ├── pagination/
+│   │   │   ├── embedded-drawings/
+│   │   │   ├── formatting/
+│   │   │   └── services/
+│   │   │
+│   │   ├── settings/
+│   │   ├── search/
+│   │   └── file-manager/
+│   │
+│   ├── shared/
+│   │   ├── types/
+│   │   ├── schemas/
+│   │   ├── constants/
+│   │   ├── hooks/
+│   │   ├── utils/
+│   │   └── design-system/
+│   │
+│   └── stores/
+│
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   ├── e2e/
+│   ├── performance/
+│   ├── security/
+│   └── fixtures/
+│
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── DATABASE.md
+│   ├── DATA-FORMATS.md
+│   ├── SECURITY.md
+│   ├── TESTING.md
+│   ├── PERFORMANCE.md
+│   ├── RELEASE.md
+│   └── CHANGELOG.md
+│
+├── scripts/
+├── package.json
+├── package-lock.json
+├── tsconfig.json
+├── vite.config.ts
+└── README.md
+```
+
+The structure can evolve when necessary, but architectural changes must be documented.
+
+## 3.2 Separation of responsibilities
+
+Establish strict boundaries:
+
+**Renderer process**
+- React interface.
+- Canvas interaction.
+- Document editing.
+- User interaction.
+- Presentation and UI state.
+
+**Main process**
+- Database access.
+- Filesystem operations.
+- Application lifecycle.
+- Native file dialogs.
+- Export operations.
+- Backup and recovery.
+- Secure application services.
+
+**Preload**
+- Expose a small, explicitly defined API.
+- Validate and forward approved operations.
+- Never expose unrestricted Node.js functionality.
+
+**Repositories**
+- Perform database queries.
+- Manage persistence.
+- Handle transactions.
+
+**Services**
+- Implement business logic.
+- Coordinate repositories.
+- Validate data.
+- Handle import and export.
+
+Do not place database operations directly inside React components.
+
+---
+
+# PART 4: DATABASE AND DATA MODEL
+
+## 4.1 Database design
+
+Create a properly normalized SQLite schema.
+
+Minimum required tables:
+
+### boards
+
+```text
+id                  TEXT PRIMARY KEY
+name                TEXT NOT NULL
+description         TEXT
+document_version    INTEGER NOT NULL
+content_json        TEXT NOT NULL
+thumbnail_path      TEXT
+created_at          INTEGER NOT NULL
+updated_at          INTEGER NOT NULL
+```
+
+### notes
+
+```text
+id                  TEXT PRIMARY KEY
+notebook_id         TEXT
+title               TEXT NOT NULL
+document_version    INTEGER NOT NULL
+content_json        TEXT NOT NULL
+layout_mode         TEXT NOT NULL
+word_count          INTEGER DEFAULT 0
+created_at          INTEGER NOT NULL
+updated_at          INTEGER NOT NULL
+```
+
+### notebooks
+
+```text
+id                  TEXT PRIMARY KEY
+name                TEXT NOT NULL
+parent_id           TEXT
+created_at          INTEGER NOT NULL
+updated_at          INTEGER NOT NULL
+```
+
+### assets
+
+```text
+id                  TEXT PRIMARY KEY
+hash                TEXT UNIQUE NOT NULL
+file_name           TEXT NOT NULL
+mime_type           TEXT NOT NULL
+file_size           INTEGER NOT NULL
+storage_path        TEXT NOT NULL
+created_at          INTEGER NOT NULL
+```
+
+### embedded_drawings
+
+```text
+id                  TEXT PRIMARY KEY
+note_id             TEXT NOT NULL
+drawing_version     INTEGER NOT NULL
+content_json        TEXT NOT NULL
+created_at          INTEGER NOT NULL
+updated_at          INTEGER NOT NULL
+```
+
+### settings
+
+```text
+key                 TEXT PRIMARY KEY
+value_json          TEXT NOT NULL
+updated_at          INTEGER NOT NULL
+```
+
+### document_history
+
+```text
+id                  TEXT PRIMARY KEY
+document_id         TEXT NOT NULL
+document_type       TEXT NOT NULL
+version_number      INTEGER NOT NULL
+content_json        TEXT NOT NULL
+created_at          INTEGER NOT NULL
+```
+
+Additional tables may be introduced for backup metadata, asset references, tags and recovery checkpoints.
+
+Define foreign keys and appropriate indexes.
+
+Use transactions for operations involving multiple related records.
+
+Enable SQLite foreign-key enforcement.
+
+Choose and document an appropriate journaling mode, transaction strategy and database backup approach.
+
+## 4.2 Database migrations
+
+Implement versioned migrations.
+
+Requirements:
+
+- Every migration must have a unique version.
+- Migrations must execute in a predictable order.
+- Record completed migration versions.
+- Never silently discard user data.
+- Back up important data before risky migrations.
+- Support rollback where practical.
+- Test upgrades from previous schema versions.
+- Document migration failures.
+
+Never modify the database schema without creating a migration.
+
+## 4.3 Asset management
+
+Do not store large image binaries directly inside ordinary document JSON.
+
+Use an application-managed asset directory.
+
+Requirements:
+
+- Generate unique asset IDs.
+- Use content hashes for duplicate detection.
+- Store asset metadata in SQLite.
+- Keep binary files on disk.
+- Validate MIME types and file signatures.
+- Prevent path traversal.
+- Detect missing assets.
+- Support asset cleanup.
+- Avoid deleting assets still referenced by documents.
+- Provide backup and restoration of assets.
+
+Use atomic writes when importing or replacing assets.
+
+---
+
+# PART 5: DOCUMENT FORMAT AND VERSIONING
+
+Create explicit, versioned data formats.
+
+## 5.1 Whiteboard data model
+
+Each whiteboard must use a serializable document structure.
+
+Conceptual example:
+
+```json
+{
+  "documentType": "whiteboard",
+  "schemaVersion": 1,
+  "id": "unique-board-id",
+  "name": "Untitled Board",
+  "canvas": {
+    "background": "#ffffff",
+    "gridType": "dots",
+    "gridVisible": true
+  },
+  "viewport": {
+    "x": 0,
+    "y": 0,
+    "zoom": 1
+  },
+  "objects": [],
+  "assets": [],
+  "updatedAt": 0
+}
+```
+
+Each object must have:
+
+- Unique ID.
+- Object type.
+- Position.
+- Dimensions where applicable.
+- Rotation.
+- Style properties.
+- Content.
+- Layer order.
+- Lock state.
+- Required asset references.
+
+The document must remain independent of temporary UI state.
+
+## 5.2 Notes data model
+
+Use Tiptap's structured JSON document representation.
+
+Store:
+
+- Text.
+- Formatting.
+- Headings.
+- Lists.
+- Tables.
+- Images.
+- Page breaks.
+- Embedded drawings.
+- Document metadata.
+
+Keep presentation state separate from actual document content.
+
+## 5.3 Compatibility
+
+Every saved document must include a schema version.
+
+Implement:
+
+- Document validation.
+- Version-aware loading.
+- Migration functions.
+- Unknown-field preservation where practical.
+- Clear error messages for unsupported formats.
+- Backward-compatibility tests.
+
+Never silently overwrite an unsupported document.
+
+---
+
+# PART 6: WHITEBOARD ENGINEERING
+
+## 6.1 Coordinate system
+
+Implement a world-coordinate system independent of screen dimensions.
+
+Each canvas object must use world coordinates.
+
+Maintain a viewport transformation consisting of:
+
+- Translation X.
+- Translation Y.
+- Zoom scale.
+
+Convert between screen coordinates and world coordinates using a centralized transformation utility.
+
+All drawing, hit testing, object selection and positioning must use the same coordinate system.
+
+Do not store object positions in screen pixels.
+
+## 6.2 Infinite canvas
+
+Implement a practically unlimited canvas using viewport transformations.
+
+Requirements:
+
+- Smooth pan.
+- Cursor-centered zoom.
+- Minimum and maximum zoom.
+- Object navigation.
+- Zoom to fit.
+- Viewport persistence.
+- Accurate hit testing.
+- Grid rendering independent of object coordinates.
+
+Avoid rendering unnecessary objects outside the visible viewport when performance requires it.
+
+## 6.3 Rendering performance
+
+Implement:
+
+- Efficient object rendering.
+- Appropriate event handling.
+- Limited unnecessary React re-renders.
+- Asset caching.
+- Image decoding management.
+- Cleanup of unused rendering resources.
+- Viewport-based rendering or culling where appropriate.
+
+Do not rerender the entire application on every pointer movement.
+
+## 6.4 Undo and redo architecture
+
+Implement a command-based or transaction-based history system.
+
+Each operation must have a reversible representation.
+
+Examples:
+
+- Add object.
+- Remove object.
+- Move object.
+- Resize object.
+- Change style.
+- Rotate object.
+- Group objects.
+- Ungroup objects.
+
+Requirements:
+
+- Undo must restore the previous state.
+- Redo must reapply the action.
+- Consecutive compatible actions may be grouped.
+- Pointer movement must not create thousands of independent history entries.
+- History must be bounded.
+- Document persistence must remain independent of the undo stack.
+
+Test complex combinations of actions.
+
+---
+
+# PART 7: NOTES EDITOR ENGINEERING
+
+## 7.1 Shared document model
+
+Page mode and continuous mode must use the same underlying document content.
+
+Do not create two independent editors with separate document formats.
+
+The same document must be displayed using different layout configurations.
+
+Switching modes must preserve:
+
+- Text.
+- Formatting.
+- Tables.
+- Images.
+- Drawings.
+- Lists.
+- Document structure.
+
+## 7.2 Continuous mode
+
+Implement a fluid, scrollable writing environment.
+
+Support:
+
+- Adjustable content width.
+- Rich-text formatting.
+- Inline images.
+- Embedded drawings.
+- Headings.
+- Lists.
+- Tables.
+- Comfortable text spacing.
+
+## 7.3 Page mode
+
+Implement a paginated document experience.
+
+Requirements:
+
+- A4 and Letter.
+- Portrait and landscape.
+- Configurable margins.
+- Page boundaries.
+- Page breaks.
+- Headers and footers.
+- Page numbering.
+- Multiple pages.
+
+Important technical rule:
+
+Pagination is a layout concern, not a second source of document content.
+
+Preserve one logical document model.
+
+Evaluate a compatible pagination implementation before development.
+
+If the selected editor cannot reliably paginate editable content, implement page boundaries using a documented layout layer rather than claiming complete Word-equivalent functionality.
+
+Explicit page breaks must be preserved.
+
+Automatic page splitting must not destroy document structure.
+
+Test pagination with long text, tables, images and embedded drawings.
+
+## 7.4 Rich-text functionality
+
+Implement:
+
+- Bold.
+- Italic.
+- Underline.
+- Strikethrough.
+- Superscript.
+- Subscript.
+- Headings.
+- Paragraphs.
+- Font sizes.
+- Text colours.
+- Highlights.
+- Alignment.
+- Line spacing.
+- Lists.
+- Checklists.
+- Tables.
+- Links.
+- Blockquotes.
+- Code blocks.
+- Images.
+- Page breaks.
+- Find and replace.
+- Word count.
+
+Each feature must be tested for persistence and export.
+
+---
+
+# PART 8: WHITEBOARD AND NOTES INTEGRATION
+
+This is one of the most important architectural requirements.
+
+## 8.1 Independently editable embedded drawings
+
+Create an embedded drawing system.
+
+Each embedded drawing must have:
+
+- A globally unique ID.
+- An owning note ID.
+- Its own versioned drawing data.
+- Its own object collection.
+- Asset references.
+- Editing metadata.
+
+Inside Tiptap, implement a custom embedded-drawing node.
+
+Conceptually:
+
+```json
+{
+  "type": "embeddedDrawing",
+  "attrs": {
+    "drawingId": "unique-drawing-id",
+    "width": 600,
+    "height": 350
+  }
+}
+```
+
+The actual drawing content must be stored separately as structured data.
+
+## 8.2 Editing workflow
+
+1. User opens Notes.
+2. User selects Insert Drawing.
+3. An interactive drawing editor opens.
+4. User creates a diagram.
+5. User saves the drawing.
+6. The drawing is inserted into the note.
+7. The note stores a reference to the drawing.
+8. User can reopen and edit the drawing.
+9. Changes are saved independently.
+10. Reopening the note restores the editable drawing.
+
+## 8.3 Synchronization
+
+Define a clear ownership strategy.
+
+- Each drawing belongs to a specific note.
+- The drawing has a stable ID.
+- The note contains a reference to that ID.
+- Drawing changes update the drawing record.
+- The embedded node displays the current drawing state.
+- Saving the note must not overwrite unrelated drawing changes.
+- Deleting a note must handle its associated drawings safely.
+- Undoing an edit must not unexpectedly destroy the underlying drawing record.
+
+Use transactional operations where a note and drawing must be updated together.
+
+## 8.4 Embedded drawing export
+
+During export:
+
+- Render drawings into the output document.
+- Preserve their visual appearance.
+- Keep the original editable data in the native application.
+- Never replace the native document representation with flattened images.
+
+The exported PDF or DOCX does not need to preserve Creative Space-specific editing functionality, but the original Creative Space document must.
+
+---
+
+# PART 9: AUTOSAVE AND CRASH RECOVERY
+
+## 9.1 Autosave architecture
+
+Implement a centralized save coordinator.
+
+Use:
+
+- Debounced saves.
+- A serialized save queue.
+- Revision numbers.
+- Atomic persistence.
+- Save status indicators.
+- Retry handling.
+- Transactional database writes.
+
+Initial autosave configuration:
+
+- Debounce interval: approximately 500–800 ms after the last change.
+- Maximum unsaved interval: approximately 3 seconds during continuous editing.
+- Save immediately on explicit user save.
+- Flush pending saves before controlled application shutdown.
+
+These values must be configurable internally and validated through testing.
+
+## 9.2 Prevent save conflicts
+
+Each document must maintain a revision number.
+
+A save operation must verify that it is updating the expected revision.
+
+Prevent an older asynchronous save from overwriting a newer document state.
+
+Serialize writes to the same document.
+
+## 9.3 Recovery checkpoints
+
+Implement recovery checkpoints.
+
+Store:
+
+- Document ID.
+- Document type.
+- Revision.
+- Recovery timestamp.
+- Serialized content.
+- Recovery status.
+
+Maintain checkpoints independently of normal saved documents.
+
+## 9.4 Backup rotation
+
+Implement a configurable local backup policy.
+
+Suggested defaults:
+
+- Recent automatic recovery checkpoints.
+- Daily backups.
+- A limited number of historical backups.
+- Manual backup on demand.
+
+Avoid unbounded storage growth.
+
+Provide a restoration interface.
+
+Test recovery after forced termination and simulated write failures.
+
+---
+
+# PART 10: IMPORT AND EXPORT ENGINEERING
+
+## 10.1 Whiteboard exports
+
+### PNG and JPG
+
+Requirements:
+
+- High-resolution rendering.
+- Correct object positioning.
+- Correct transparency.
+- Optional background.
+- Export entire board or selection.
+- Avoid clipping objects.
+- Handle large boards safely.
+
+### SVG
+
+Requirements:
+
+- Valid SVG output.
+- Correct vector shapes.
+- Correct text positioning.
+- Proper image references or embedded image data.
+- No invalid external references.
+- Verify output in common SVG viewers.
+
+### PDF
+
+Requirements:
+
+- Correct scaling.
+- Appropriate page sizing.
+- Optional landscape and portrait.
+- No clipped content.
+- Multiple pages when required.
+
+### JSON
+
+Must preserve:
+
+- All editable objects.
+- Object IDs.
+- Styles.
+- Coordinates.
+- Asset references.
+- Canvas settings.
+- Document version.
+
+Test importing an exported JSON file and compare its reconstructed content with the original.
+
+## 10.2 Notes exports
+
+### PDF
+
+Use a controlled HTML-to-PDF rendering pipeline.
+
+Verify:
+
+- Page boundaries.
+- Fonts.
+- Text formatting.
+- Images.
+- Tables.
+- Headers.
+- Footers.
+- Page numbers.
+- Embedded drawings.
+
+### DOCX
+
+Use a dedicated DOCX generation or conversion strategy.
+
+Do not assume that browser HTML can be exported to DOCX without loss.
+
+Map supported document nodes to DOCX structures.
+
+Document unsupported formatting.
+
+Test output by reopening it in compatible document software.
+
+### Markdown and HTML
+
+Preserve supported semantic formatting.
+
+## 10.3 Import security
+
+For all imported files:
+
+- Validate file extensions.
+- Validate MIME types.
+- Check file signatures.
+- Enforce configurable file-size limits.
+- Reject path traversal.
+- Avoid executing imported content.
+- Sanitize HTML.
+- Reject unsafe embedded scripts.
+- Validate JSON schemas.
+- Handle malformed files.
+- Report unsupported elements.
+
+Never blindly trust imported content.
+
+## 10.4 Export verification
+
+Every export feature must have automated tests.
+
+Check that:
+
+- The file exists.
+- The file is not empty.
+- The format is structurally valid.
+- The file opens successfully.
+- Expected content is present.
+- The output has no obvious clipping or corruption.
+
+---
+
+# PART 11: ELECTRON SECURITY
+
+Security must be implemented from the beginning.
+
+## 11.1 Electron configuration
+
+Use:
+
+- contextIsolation: true.
+- nodeIntegration: false.
+- sandboxing where compatible.
+- A restricted preload bridge.
+- A Content Security Policy.
+- Navigation restrictions.
+- External link restrictions.
+
+Do not expose unrestricted filesystem access to the renderer.
+
+## 11.2 IPC security
+
+Every IPC handler must:
+
+- Validate input.
+- Validate operation type.
+- Validate document ownership where relevant.
+- Validate paths.
+- Restrict allowed operations.
+- Return structured errors.
+- Avoid exposing sensitive internal paths unnecessarily.
+
+Define typed request and response contracts.
+
+Use shared TypeScript interfaces and Zod schemas.
+
+Never expose arbitrary IPC invocation to renderer components.
+
+## 11.3 File security
+
+- Restrict writes to approved directories or explicit user-selected locations.
+- Validate asset references.
+- Prevent path traversal.
+- Handle symbolic links safely where relevant.
+- Never execute imported files.
+- Do not load arbitrary remote content.
+- Use safe temporary directories.
+- Clean up temporary files.
+
+Document the security model in SECURITY.md.
+
+---
+
+# PART 12: PERFORMANCE REQUIREMENTS
+
+Establish measurable performance targets.
+
+Use a documented reference machine:
+
+- Windows 10 version 22H2 or Windows 11 x64.
+- 8 GB RAM.
+- Modern four-core processor.
+- SSD storage.
+
+Targets are engineering goals, not claims to be made without measurement.
+
+| Operation | Target |
+|---|---|
+| Cold application startup | Under 5 seconds |
+| Dashboard interaction | Under 100 ms |
+| Ordinary toolbar response | Under 100 ms |
+| Save acknowledgement | Under 500 ms under normal conditions |
+| Canvas pan and zoom | Smooth, targeting 60 FPS |
+| Ordinary document reopening | Under 2 seconds |
+| Theme switching | Under 200 ms |
+
+## 12.1 Whiteboard benchmarks
+
+Test:
+
+- 100 objects.
+- 500 objects.
+- 1,000 objects.
+- 5,000 objects.
+
+Measure:
+
+- Frame rate.
+- Memory usage.
+- Rendering time.
+- Selection responsiveness.
+- Save time.
+- Reopening time.
+
+Optimize based on measured bottlenecks.
+
+Do not sacrifice correctness for performance.
+
+## 12.2 Notes benchmarks
+
+Test:
+
+- 10-page documents.
+- 50-page documents.
+- Large tables.
+- Numerous images.
+- Multiple embedded drawings.
+
+Measure:
+
+- Typing responsiveness.
+- Scrolling.
+- Pagination.
+- Saving.
+- Reopening.
+- Export time.
+
+## 12.3 Resource management
+
+Implement:
+
+- Image dimension limits.
+- Image compression where appropriate.
+- Thumbnail generation.
+- Lazy asset loading.
+- Rendering resource cleanup.
+- Memory monitoring.
+- Database maintenance.
+- Orphaned asset detection.
+
+Avoid retaining unnecessary copies of large document data in memory.
+
+---
+
+# PART 13: COMPLETE USER INTERFACE
+
+## 13.1 Home dashboard
+
+The application must open into a polished home dashboard.
+
+Exactly two primary choices:
+
+**WHITEBOARD**
+- Open Whiteboard.
+- Recent boards.
+- Create new board.
+
+**NOTES**
+- Open Notes.
+- Recent documents.
+- Create new note.
+
+Additional elements:
+
+- Application name.
+- Search.
+- Settings.
+- Theme toggle.
+- Recent activity.
+
+## 13.2 Design philosophy
+
+Blend:
+
+- Notion's minimalism.
+- Microsoft Office's functionality.
+- Miro's creative freedom.
+
+Create an original design system.
+
+## 13.3 Themes
+
+Support:
+
+- Light mode.
+- Dark mode.
+- System default.
+
+Persist the selected theme.
+
+Switching themes must not alter document content or user-created colours.
+
+## 13.4 Interface requirements
+
+- Consistent typography.
+- Consistent spacing.
+- Reusable design components.
+- Accessible contrast.
+- Clear tooltips.
+- Keyboard shortcuts.
+- Context menus.
+- Responsive window layouts.
+- Smooth but restrained animations.
+
+Do not overcrowd the interface.
+
+## 13.5 Settings
+
+Include:
+
+- Appearance.
+- Editor preferences.
+- Whiteboard preferences.
+- Autosave.
+- Backup.
+- Storage.
+- Keyboard shortcuts.
+- About.
+- Application version.
+
+---
+
+# PART 14: TESTING AND QUALITY ASSURANCE
+
+Testing is mandatory.
+
+A feature is not complete because its UI appears to work.
+
+It is complete only after its functionality has been verified.
+
+## 14.1 Unit tests
+
+Test:
+
+- Data validation.
+- Coordinate transformations.
+- Object geometry.
+- Document serialization.
+- Deserialization.
+- Undo and redo.
+- Save queue.
+- Revision checking.
+- Asset references.
+- Export formatting.
+- Migration functions.
+
+## 14.2 Integration tests
+
+Test:
+
+- React-to-IPC communication.
+- IPC validation.
+- Database persistence.
+- Notes and drawing synchronization.
+- Asset storage.
+- Backup creation.
+- Recovery.
+- Import and export.
+
+## 14.3 End-to-end tests
+
+Implement Playwright-based workflows.
+
+Mandatory scenarios:
+
+### Scenario 1: Application startup
+
+1. Launch application.
+2. Verify home dashboard.
+3. Verify exactly two primary choices.
+4. Switch theme.
+5. Restart application.
+6. Verify theme persistence.
+
+### Scenario 2: Whiteboard creation
+
+1. Create a board.
+2. Draw several strokes.
+3. Add shapes.
+4. Add text.
+5. Insert an image.
+6. Move and resize objects.
+7. Undo and redo.
+8. Save.
+9. Close the application.
+10. Reopen the board.
+11. Verify all objects.
+
+### Scenario 3: Notes creation
+
+1. Create a note.
+2. Add headings.
+3. Add formatted paragraphs.
+4. Create lists.
+5. Insert a table.
+6. Insert an image.
+7. Save.
+8. Reopen.
+9. Verify formatting.
+
+### Scenario 4: Embedded drawing
+
+1. Open a note.
+2. Insert a drawing.
+3. Create shapes and arrows.
+4. Save the note.
+5. Close the application.
+6. Reopen the note.
+7. Open the embedded drawing for editing.
+8. Modify an object.
+9. Save.
+10. Verify the updated drawing.
+
+### Scenario 5: Page layout
+
+1. Create a long document.
+2. Switch to page mode.
+3. Verify pagination.
+4. Add page breaks.
+5. Switch to continuous mode.
+6. Switch back.
+7. Verify content integrity.
+
+### Scenario 6: Export
+
+1. Export a whiteboard as PNG.
+2. Verify the image.
+3. Export it as PDF.
+4. Verify the PDF.
+5. Export JSON.
+6. Import JSON.
+7. Compare document content.
+8. Export a Notes document as PDF and DOCX.
+9. Verify both outputs.
+
+### Scenario 7: Crash recovery
+
+1. Create unsaved changes.
+2. Simulate unexpected termination.
+3. Restart the application.
+4. Verify recovery prompt.
+5. Restore the document.
+6. Compare restored content.
+
+### Scenario 8: Offline functionality
+
+1. Disable network access.
+2. Launch application.
+3. Create a board.
+4. Create a note.
+5. Save both.
+6. Export both.
+7. Restart.
+8. Verify all data.
+
+## 14.4 Database integrity tests
+
+Test:
+
+- Foreign-key enforcement.
+- Transaction rollback.
+- Duplicate IDs.
+- Missing assets.
+- Corrupted JSON.
+- Interrupted writes.
+- Migration failures.
+- Backup restoration.
+
+## 14.5 Regression testing
+
+Whenever functionality is changed:
+
+- Run related unit tests.
+- Run affected integration tests.
+- Run the relevant end-to-end tests.
+- Run the existing regression suite.
+
+Do not remove or weaken existing tests merely to make a build pass.
+
+---
+
+# PART 15: ERROR HANDLING AND DIAGNOSTICS
+
+Implement a structured local logging system.
+
+Record:
+
+- Application startup.
+- Application shutdown.
+- Database errors.
+- Import failures.
+- Export failures.
+- Save failures.
+- Recovery failures.
+- Migration errors.
+- Unexpected exceptions.
+
+Logs must contain:
+
+- Timestamp.
+- Severity.
+- Error category.
+- Relevant operation.
+- Diagnostic message.
+
+Do not log document contents, passwords or sensitive personal information.
+
+Provide useful user-facing error messages.
+
+Avoid exposing stack traces to ordinary users.
+
+Create a diagnostics section in settings that allows users to inspect or export logs.
+
+The application must fail gracefully whenever possible.
+
+---
+
+# PART 16: DEPENDENCY AND BUILD MANAGEMENT
+
+## 16.1 Dependency management
+
+- Pin dependency versions.
+- Commit the lockfile.
+- Document major dependency choices.
+- Avoid unnecessary packages.
+- Check package compatibility.
+- Review security advisories.
+- Document native module rebuild requirements.
+
+Do not upgrade major dependencies without running regression tests.
+
+## 16.2 Build environment
+
+Document:
+
+- Supported Windows versions.
+- Required Node.js version.
+- Package manager.
+- Development commands.
+- Build commands.
+- Test commands.
+- Packaging commands.
+
+## 16.3 Reproducible builds
+
+A clean checkout must be sufficient to install dependencies and build the application.
+
+Provide documented commands such as:
+
+```bash
+npm ci
+npm run dev
+npm run test
+npm run build
+npm run package
+```
+
+Ensure these commands actually exist in package.json.
+
+Do not document commands that have not been verified.
+
+---
+
+# PART 17: STRICT DEVELOPMENT PHASES AND COMPLETION GATES
+
+This is one of the most important instructions.
+
+DO NOT attempt to implement every feature simultaneously.
+
+Develop the product through controlled phases.
+
+Each phase must produce a working build.
+
+A phase cannot be marked complete until its acceptance criteria and tests pass.
+
+## PHASE 0: TECHNICAL FOUNDATION
+
+Deliverables:
+
+- Project architecture.
+- Folder structure.
+- Dependency selection.
+- Database design.
+- Data models.
+- Security design.
+- Development documentation.
+
+Completion gate:
+
+- Project installs successfully.
+- Application launches.
+- Architecture documentation exists.
+- Database initializes.
+- Basic tests pass.
+
+Do not begin large-scale feature implementation before this gate.
+
+## PHASE 1: APPLICATION SHELL
+
+Deliverables:
+
+- Electron window.
+- React application.
+- Home dashboard.
+- Two primary modes.
+- Navigation.
+- Theme system.
+- Settings foundation.
+
+Completion gate:
+
+- Windows desktop application launches.
+- Dashboard works.
+- Navigation works.
+- Theme persists after restart.
+- No critical console errors.
+
+## PHASE 2: WHITEBOARD FOUNDATION
+
+Deliverables:
+
+- Canvas.
+- World coordinates.
+- Pan and zoom.
+- Pen.
+- Eraser.
+- Shapes.
+- Text.
+- Selection.
+- Undo and redo.
+- Basic persistence.
+
+Completion gate:
+
+- Objects render correctly.
+- Coordinates remain correct after zooming.
+- Save and reopen preserve all objects.
+- Undo and redo work.
+- Tests pass.
+
+## PHASE 3: WHITEBOARD ADVANCED FEATURES
+
+Deliverables:
+
+- Sticky notes.
+- Images.
+- Connectors.
+- Grouping.
+- Layers.
+- Frames.
+- Minimap.
+- Advanced editing.
+
+Completion gate:
+
+- All supported object types serialize correctly.
+- Selection and grouping work.
+- Performance benchmarks are recorded.
+- Regression tests pass.
+
+## PHASE 4: NOTES FOUNDATION
+
+Deliverables:
+
+- Tiptap editor.
+- Rich-text formatting.
+- Continuous mode.
+- Page mode foundation.
+- Document organization.
+- Basic persistence.
+
+Completion gate:
+
+- Text formatting persists.
+- Both layouts work.
+- Switching layouts preserves content.
+- Long documents pass tests.
+
+## PHASE 5: EMBEDDED DRAWING SYSTEM
+
+Deliverables:
+
+- Custom Tiptap drawing node.
+- Independent drawing records.
+- Drawing editor.
+- Unique IDs.
+- Asset references.
+- Synchronization strategy.
+
+Completion gate:
+
+- Insert drawing.
+- Edit drawing.
+- Save drawing.
+- Close application.
+- Reopen drawing.
+- Edit again.
+- Verify all changes.
+
+This phase must receive special attention.
+
+Do not replace this functionality with static image insertion.
+
+## PHASE 6: STORAGE AND RECOVERY
+
+Deliverables:
+
+- Save coordinator.
+- Revision management.
+- Recovery checkpoints.
+- Backups.
+- Restoration.
+- Data migrations.
+
+Completion gate:
+
+- No known save race conditions.
+- Crash recovery tests pass.
+- Backup restoration works.
+- Database integrity checks pass.
+
+## PHASE 7: IMPORT AND EXPORT
+
+Deliverables:
+
+- PNG.
+- JPG.
+- SVG.
+- PDF.
+- JSON.
+- DOCX.
+- Markdown.
+- HTML.
+- Import workflows.
+
+Completion gate:
+
+- Generated files pass format validation.
+- Imported data is validated.
+- Expected content is preserved.
+- No critical export corruption.
+
+## PHASE 8: PERFORMANCE AND HARDENING
+
+Deliverables:
+
+- Performance benchmarks.
+- Resource optimization.
+- Security testing.
+- Memory cleanup.
+- Error handling.
+- Regression testing.
+
+Completion gate:
+
+- Performance targets are measured.
+- Critical security tests pass.
+- No unresolved critical data-loss defects.
+- Regression suite passes.
+
+## PHASE 9: RELEASE
+
+Deliverables:
+
+- Windows installer.
+- Application icon.
+- Version information.
+- Release notes.
+- Backup instructions.
+- Installation documentation.
+
+Completion gate:
+
+- Clean installation works.
+- Application launches after installation.
+- Upgrade testing passes.
+- Uninstall and reinstall testing passes.
+- User data is preserved during upgrades.
+- Offline operation is verified.
+- Final release checklist is signed off.
+
+---
+
+# PART 18: PERFORMANCE AND RELEASE QUALITY STANDARDS
+
+Before declaring the application production-ready, measure the following.
+
+| Area | Required verification |
+|---|---|
+| Startup | Measured cold-start time |
+| Canvas | 100–5,000 object benchmarks |
+| Notes | 10–50 page document benchmarks |
+| Autosave | Save latency and data integrity |
+| Memory | Memory usage during long sessions |
+| Export | File validity and content preservation |
+| Recovery | Forced termination recovery |
+| Security | IPC, import and path validation |
+| Compatibility | Supported Windows environments |
+| Offline | Complete network-independent workflow |
+
+Document any unmet targets.
+
+Do not claim a performance target has been met without measurement.
+
+## Release verification
+
+Perform:
+
+- Clean installation.
+- First launch.
+- Whiteboard workflow.
+- Notes workflow.
+- Embedded drawing workflow.
+- Export workflow.
+- Backup workflow.
+- Recovery workflow.
+- Upgrade installation.
+- Uninstallation.
+- Reinstallation.
+- Offline verification.
+
+The installer must not overwrite user documents or application data during upgrades.
+
+Application uninstallation must have a clearly documented user-data policy.
+
+---
+
+# PART 19: REQUIRED DOCUMENTATION
+
+Maintain these documents throughout development.
+
+### README.md
+Installation, development, build and usage instructions.
+
+### ARCHITECTURE.md
+Application structure, process separation and module responsibilities.
+
+### DATABASE.md
+Database schema, relationships, indexes and migrations.
+
+### DATA-FORMATS.md
+Whiteboard format, Notes format, embedded drawing format and versioning.
+
+### SECURITY.md
+Electron security, IPC contracts, file validation and threat considerations.
+
+### TESTING.md
+Test strategy, commands, test coverage and verification results.
+
+### PERFORMANCE.md
+Reference hardware, benchmarks and optimization decisions.
+
+### RELEASE.md
+Packaging, installation, upgrade, backup and release procedures.
+
+### CHANGELOG.md
+Version-by-version changes.
+
+Update documentation whenever a significant architectural decision changes.
+
+---
+
+# PART 20: AI CODING AGENT OPERATING RULES
+
+These instructions govern how you must work.
+
+## 20.1 Work incrementally
+
+Never generate the entire application in one enormous code-generation step.
+
+First inspect the existing project.
+
+Then create the architecture.
+
+Implement one phase at a time.
+
+Test each phase.
+
+Fix defects before proceeding.
+
+## 20.2 Maintain a development tracker
+
+Create:
+
+PROJECT-STATUS.md
+
+Track every feature using:
+
+- NOT STARTED
+- IN PROGRESS
+- IMPLEMENTED
+- TESTED
+- VERIFIED
+
+A feature must not be marked VERIFIED merely because its code exists.
+
+## 20.3 No fake completion
+
+Never:
+
+- Pretend an export works without testing it.
+- Claim autosave works without persistence tests.
+- Claim recovery works without recovery tests.
+- Claim an embedded drawing is editable if it is only an image.
+- Claim a Windows installer works without installing it.
+- Hide failing tests.
+- Delete tests to obtain a passing build.
+- Replace actual functionality with static mockups.
+
+## 20.4 Mandatory reporting after every phase
+
+Provide:
+
+1. What was implemented.
+2. Files and modules created.
+3. Architectural decisions.
+4. Tests executed.
+5. Test results.
+6. Known defects.
+7. Remaining tasks.
+8. Whether the completion gate passed.
+
+If a gate fails, fix the problems before advancing.
+
+## 20.5 Handling technical uncertainty
+
+If a feature has significant technical uncertainty:
+
+1. Research the implementation options using available local documentation.
+2. Build a small technical prototype.
+3. Benchmark the prototype.
+4. Document the selected approach.
+5. Implement the production solution.
+6. Add regression tests.
+
+Do not silently choose an unreliable shortcut.
+
+## 20.6 Protect existing functionality
+
+Before modifying existing modules:
+
+- Inspect their responsibilities.
+- Identify dependencies.
+- Preserve public interfaces where possible.
+- Add regression tests.
+- Verify existing workflows afterward.
+
+Do not rewrite stable modules unnecessarily.
+
+---
+
+# PART 21: FINAL PRODUCT ACCEPTANCE CHECKLIST
+
+The project is complete only when all mandatory requirements below are satisfied.
+
+### APPLICATION
+
+- [ ] Genuine Windows desktop application.
+- [ ] Exactly two primary environments.
+- [ ] Functional dashboard.
+- [ ] Light, dark and system themes.
+- [ ] No mandatory internet access.
+
+### WHITEBOARD
+
+- [ ] Infinite-style canvas.
+- [ ] Drawing tools.
+- [ ] Shapes.
+- [ ] Text.
+- [ ] Sticky notes.
+- [ ] Images.
+- [ ] Selection and editing.
+- [ ] Undo and redo.
+- [ ] Local persistence.
+- [ ] Export functionality.
+
+### NOTES
+
+- [ ] Rich-text editing.
+- [ ] Page mode.
+- [ ] Continuous mode.
+- [ ] Tables.
+- [ ] Images.
+- [ ] Lists.
+- [ ] Headers and footers.
+- [ ] Document organization.
+- [ ] Local persistence.
+- [ ] Export functionality.
+
+### WHITEBOARD INTEGRATION
+
+- [ ] Insert drawings into Notes.
+- [ ] Edit embedded drawings.
+- [ ] Independent drawing IDs.
+- [ ] Independent structured drawing data.
+- [ ] Drawing persistence.
+- [ ] Drawing restoration.
+- [ ] No permanent flattening in native documents.
+
+### DATA MANAGEMENT
+
+- [ ] SQLite database.
+- [ ] Versioned migrations.
+- [ ] Asset management.
+- [ ] Automatic saving.
+- [ ] Recovery checkpoints.
+- [ ] Backup restoration.
+- [ ] Document versioning.
+- [ ] Data integrity verification.
+
+### SECURITY AND PERFORMANCE
+
+- [ ] Secure Electron configuration.
+- [ ] Validated IPC.
+- [ ] Safe file imports.
+- [ ] Path validation.
+- [ ] Performance benchmarks.
+- [ ] Resource cleanup.
+- [ ] Structured local diagnostics.
+
+### QUALITY ASSURANCE
+
+- [ ] Unit tests.
+- [ ] Integration tests.
+- [ ] End-to-end tests.
+- [ ] Regression tests.
+- [ ] Database tests.
+- [ ] Recovery tests.
+- [ ] Export validation.
+- [ ] Offline tests.
+
+### RELEASE
+
+- [ ] Windows installer.
+- [ ] Installation verification.
+- [ ] Upgrade verification.
+- [ ] Uninstall verification.
+- [ ] Reinstallation verification.
+- [ ] Final release documentation.
+
+---
+
+# FINAL DIRECTIVE
+
+You are responsible for engineering a real, stable and usable desktop application.
+
+Do not optimize for how quickly you can generate code.
+
+Optimize for correctness, reliability, maintainability and user experience.
+
+The application must be built as a complete product, not as a collection of disconnected demonstrations.
+
+The two environments must feel like parts of one coherent application.
+
+The Whiteboard must provide genuine visual freedom.
+
+Notes must provide a powerful writing experience.
+
+Embedded drawings must remain independently editable.
+
+All user information must remain under local user control.
+
+Every major feature must have measurable acceptance criteria and corresponding test evidence.
+
+Never mark a feature complete without verifying its actual behaviour.
+
+If time or implementation constraints require prioritization, complete the core functionality properly before attempting advanced features.
+
+**THE FINAL GOAL:**
+
+Create a premium, lightweight, offline-first Windows application that combines visual thinking and rich document creation into one reliable personal workspace.
+
+**CREATIVE SPACE**
+
+*Think. Write. Draw. Create.*
+
+**One application. Two powerful environments. Your ideas, entirely yours.**

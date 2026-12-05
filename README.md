@@ -1,11 +1,21 @@
-<div align="center">
+# Creative Space
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**Think. Write. Draw. Create.**
 
-  <h1>Built with AI Studio</h2>
+An offline-first personal productivity and creative workspace combining an infinite **Whiteboard** and a rich-text **Notes** environment with independently editable embedded drawings, backed by local SQLite persistence.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Commands
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+```bash
+npm run dev      # Start Express + SQLite + Vite server on port 3000
+npm run test     # Run unit and database integration tests
+npm run lint     # TypeScript type-check (tsc --noEmit)
+npm run build    # Build production client bundle
+npm run start    # Run server
+```
 
-</div>
+## Architecture
+
+- **Frontend (`src/`)**: React 19, TypeScript, Tailwind CSS v4, Zustand, Tiptap v3, Zod, `jsPDF`, `docx`, `marked`, `DOMPurify`.
+- **Backend (`server.ts`, `server/`)**: Express + Node `node:sqlite` (`DatabaseSync`) with WAL mode, foreign-key enforcement, versioned schema migrations, atomic asset storage, recovery checkpoints, and backup rotation.
+- **Shared Pure Core (`src/shared/`)**: World-coordinate math, hit testing, bounded undo/redo history, Zod schemas, SVG exporter, and Markdown serializer.

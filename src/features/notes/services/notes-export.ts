@@ -1,0 +1,362 @@
+import {
+  AlignmentType,
+  Document,
+  HeadingLevel,
+  ImageRun,
+  Packer,
+  Paragraph,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  WidthType,
+} from 'docx';
+import DOMPurify from 'dompurify';
+import { jsPDF } from 'jspdf';
+import { marked } from 'marked';
+import type {
+  EmbeddedDrawingDocument,
+  NoteDocument,
+  TiptapJSONNode,
+} from '../../../shared/types';
+import { renderBoardToRasterDataUrl } from '../../whiteboard/rendering/canvas-renderer';
+
+async function svgOrDrawingToPngBytes(
+  drawing: EmbeddedDrawingDocument
+): Promise<{ dataUrl: string; bytes: Uint8Array; width: number; height: number }> {
+  const { dataUrl, width, height } = await renderBoardToRasterDataUrl(drawing.objects, {
+    format: 'png',
+    background: drawing.background || '#ffffff',
+    padding: 20,
+    scale: 2,
+  });
+  const base64 = dataUrl.split(',')[1];
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return { dataUrl, bytes, width, height };
+}
+
+function collectPlainText(node?: TiptapJSONNode): string {
+  if (!node) return '';
+  if (node.text) return node.text;
+  return (node.content || []).map(collectPlainText).join('');
+}
+
+function buildTextRuns(nodes?: TiptapJSONNode[]): TextRun[] {
+  if (!nodes) return [];
+  const runs: TextRun[] = [];
+  for (const n of nodes) {
+    if (n.type === 'text') {
+      const marks = n.marks || [];
+      const bold = marks.some((m) => m.type === 'bold');
+      const italics = marks.some((m) => m.type === 'italic');
+      const strike = marks.some((m) => m.type === 'strike');
+      const underline = marks.some((m) => m.type === 'underline') ? {} : undefined;
+      const superScript = marks.some((m) => m.type === 'superscript');
+      const subScript = marks.some((m) => m.type === 'subscript');
+      const textStyleMark = marks.find((m) => m.type === 'textStyle');
+      const color =
+        typeof textStyleMark?.attrs?.color === 'string'
+          ? textStyleMark.attrs.color.replace('#', '')
+          : undefined;
+
+      runs.push(
+        new TextRun({
+          text: n.text || '',
+          bold,
+          italics,
+          strike,
+          underline,
+          superScript,
+          subScript,
+          color: color && /^[0-9a-fA-F]{6}$/.test(color) ? color : undefined,
+        })
+      );
+    } else if (n.type === 'hardBreak') {
+      runs.push(new TextRun({ break: 1 }));
+    } else if (n.content) {
+      runs.push(...buildTextRuns(n.content));
+    }
+  }
+  return runs;
+}
+
+function getAlignment(node: TiptapJSONNode) {
+  const align = node.attrs?.textAlign;
+  if (align === 'center') return AlignmentType.CENTER;
+  if (align === 'right') return AlignmentType.RIGHT;
+  if (align === 'justify') return AlignmentType.JUSTIFIED;
+  return AlignmentType.LEFT;
+}
+
+export async function exportNoteToDocxBlob(
+  note: NoteDocument,
+  drawingsById: Record<string, EmbeddedDrawingDocument>
+): Promise<Blob> {
+  const children: Array<Paragraph | Table> = [];
+
+  for (const node of note.content.content || []) {
+    if (node.type === 'heading') {
+      const levelNum = Number(node.attrs?.level || 1);
+      const heading =
+        levelNum === 1
+          ? HeadingLevel.HEADING_1
+          : levelNum === 2
+          ? HeadingLevel.HEADING_2
+          : HeadingLevel.HEADING_3;
+      children.push(
+        new Paragraph({
+          heading,
+          alignment: getAlignment(node),
+          children: buildTextRuns(node.content),
+        })
+      );
+    } else if (node.type === 'paragraph') {
+      children.push(
+        new Paragraph({
+          alignment: getAlignment(node),
+          children: buildTextRuns(node.content),
+        })
+      );
+    } else if (node.type === 'bulletList' || node.type === 'orderedList' || node.type === 'taskList') {
+      (node.content || []).forEach((item, idx) => {
+        const prefix =
+          node.type === 'orderedList'
+            ? `${idx + 1}. `
+            : node.type === 'taskList'
+            ? item.attrs?.checked
+              ? '[x] '
+              : '[ ] '
+            : '• ';
+        const innerRuns = buildTextRuns(item.content?.[0]?.content || item.content);
+        children.push(
+          new Paragraph({
+            indent: { left: 360 },
+            children: [new TextRun({ text: prefix }), ...innerRuns],
+          })
+        );
+      });
+    } else if (node.type === 'blockquote') {
+      children.push(
+        new Paragraph({
+          indent: { left: 480 },
+          children: buildTextRuns(node.content?.[0]?.content || node.content),
+        })
+      );
+    } else if (node.type === 'codeBlock') {
+      children.push(
+        new Paragraph({
+          children: [
+            new TextRun({
+              text: collectPlainText(node),
+              font: 'Courier New',
+            }),
+          ],
+        })
+      );
+    } else if (node.type === 'pageBreak') {
+      children.push(new Paragraph({ pageBreakBefore: true }));
+    } else if (node.type === 'table') {
+      const rows = (node.content || []).map(
+        (r) =>
+          new TableRow({
+            children: (r.content || []).map(
+              (cell) =>
+                new TableCell({
+                  children: [
+                    new Paragraph({
+                      children: buildTextRuns(cell.content?.[0]?.content || cell.content),
+                    }),
+                  ],
+                })
+            ),
+          })
+      );
+      children.push(
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          rows,
+        })
+      );
+    } else if (node.type === 'embeddedDrawing') {
+      const drawingId = String(node.attrs?.drawingId || '');
+      const drawing = drawingsById[drawingId];
+      if (drawing) {
+        const { bytes, width, height } = await svgOrDrawingToPngBytes(drawing);
+        const maxW = 540;
+        const scale = Math.min(1, maxW / width);
+        children.push(
+          new Paragraph({
+            children: [
+              new ImageRun({
+                data: bytes,
+                transformation: {
+                  width: Math.round(width * scale),
+                  height: Math.round(height * scale),
+                },
+                type: 'png',
+              }),
+            ],
+          })
+        );
+      }
+    }
+  }
+
+  const doc = new Document({
+    sections: [
+      {
+        properties: {},
+        children,
+      },
+    ],
+  });
+
+  return Packer.toBlob(doc);
+}
+
+export async function exportNoteToPdf(
+  note: NoteDocument,
+  drawingsById: Record<string, EmbeddedDrawingDocument>
+): Promise<void> {
+  const pdf = new jsPDF({
+    orientation: note.pageConfig.orientation,
+    unit: 'pt',
+    format: note.pageConfig.pageSize.toLowerCase() as 'a4' | 'letter',
+  });
+
+  const pageW = pdf.internal.pageSize.getWidth();
+  const pageH = pdf.internal.pageSize.getHeight();
+  const margin = note.pageConfig.margins === 'narrow' ? 36 : note.pageConfig.margins === 'wide' ? 68 : 52;
+  const maxW = pageW - margin * 2;
+  let y = margin + (note.pageConfig.showHeader ? 20 : 0);
+
+  const drawHeaderFooter = (pageNumber: number) => {
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(9);
+    pdf.setTextColor(120, 130, 145);
+    if (note.pageConfig.showHeader && note.pageConfig.headerText) {
+      pdf.text(note.pageConfig.headerText, margin, 26);
+    }
+    if (note.pageConfig.showFooter && note.pageConfig.footerText) {
+      pdf.text(note.pageConfig.footerText, margin, pageH - 22);
+    }
+    if (note.pageConfig.showPageNumbers) {
+      pdf.text(`Page ${pageNumber}`, pageW - margin - 40, pageH - 22);
+    }
+  };
+
+  let pageNumber = 1;
+  drawHeaderFooter(pageNumber);
+
+  const ensureSpace = (needed: number) => {
+    if (y + needed > pageH - margin - 20) {
+      pdf.addPage();
+      pageNumber += 1;
+      drawHeaderFooter(pageNumber);
+      y = margin + (note.pageConfig.showHeader ? 20 : 0);
+    }
+  };
+
+  for (const node of note.content.content || []) {
+    if (node.type === 'pageBreak') {
+      pdf.addPage();
+      pageNumber += 1;
+      drawHeaderFooter(pageNumber);
+      y = margin + (note.pageConfig.showHeader ? 20 : 0);
+      continue;
+    }
+
+    if (node.type === 'heading') {
+      const level = Number(node.attrs?.level || 1);
+      const size = level === 1 ? 20 : level === 2 ? 15 : 13;
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(size);
+      pdf.setTextColor(15, 23, 42);
+      const lines = pdf.splitTextToSize(collectPlainText(node), maxW) as string[];
+      ensureSpace(lines.length * (size * 1.35) + 10);
+      pdf.text(lines, margin, y);
+      y += lines.length * (size * 1.35) + 8;
+    } else if (node.type === 'paragraph' || node.type === 'blockquote') {
+      const txt = collectPlainText(node).trim();
+      if (!txt) {
+        y += 10;
+        continue;
+      }
+      pdf.setFont('helvetica', node.type === 'blockquote' ? 'italic' : 'normal');
+      pdf.setFontSize(11);
+      pdf.setTextColor(30, 41, 59);
+      const lines = pdf.splitTextToSize(txt, maxW) as string[];
+      ensureSpace(lines.length * 16 + 6);
+      pdf.text(lines, node.type === 'blockquote' ? margin + 16 : margin, y);
+      y += lines.length * 16 + 6;
+    } else if (node.type === 'bulletList' || node.type === 'orderedList' || node.type === 'taskList') {
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(11);
+      pdf.setTextColor(30, 41, 59);
+      (node.content || []).forEach((item, idx) => {
+        const prefix =
+          node.type === 'orderedList'
+            ? `${idx + 1}. `
+            : node.type === 'taskList'
+            ? item.attrs?.checked
+              ? '[x] '
+              : '[ ] '
+            : '• ';
+        const lines = pdf.splitTextToSize(`${prefix}${collectPlainText(item)}`, maxW - 14) as string[];
+        ensureSpace(lines.length * 15 + 4);
+        pdf.text(lines, margin + 14, y);
+        y += lines.length * 15 + 4;
+      });
+      y += 4;
+    } else if (node.type === 'table') {
+      const rows = node.content || [];
+      pdf.setFontSize(10);
+      for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+        const cells = rows[rIdx].content || [];
+        const colW = maxW / Math.max(1, cells.length);
+        ensureSpace(24);
+        cells.forEach((cell, cIdx) => {
+          const cx = margin + cIdx * colW;
+          pdf.setDrawColor(203, 213, 225);
+          pdf.rect(cx, y - 12, colW, 20);
+          pdf.setFont('helvetica', rIdx === 0 ? 'bold' : 'normal');
+          pdf.setTextColor(15, 23, 42);
+          pdf.text(collectPlainText(cell).slice(0, 32), cx + 5, y + 2);
+        });
+        y += 20;
+      }
+      y += 10;
+    } else if (node.type === 'embeddedDrawing') {
+      const drawingId = String(node.attrs?.drawingId || '');
+      const drawing = drawingsById[drawingId];
+      if (drawing) {
+        const { dataUrl, width, height } = await svgOrDrawingToPngBytes(drawing);
+        const ratio = Math.min(maxW / width, 280 / height, 1);
+        const drawW = width * ratio;
+        const drawH = height * ratio;
+        ensureSpace(drawH + 16);
+        pdf.addImage(dataUrl, 'PNG', margin, y, drawW, drawH);
+        y += drawH + 14;
+      }
+    }
+  }
+
+  const slug = note.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'note';
+  pdf.save(`${slug}.pdf`);
+}
+
+export function sanitizeImportedHtml(rawHtml: string): string {
+  return DOMPurify.sanitize(rawHtml, {
+    FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'style'],
+    FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover'],
+  });
+}
+
+export async function markdownToSafeHtml(markdownText: string): Promise<string> {
+  const rendered = await marked.parse(markdownText);
+  return sanitizeImportedHtml(rendered);
+}
