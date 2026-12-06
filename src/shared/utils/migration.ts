@@ -69,6 +69,15 @@ export function migrateAndValidateWhiteboard(
     }
   }
 
+  const rawObjects = Array.isArray(obj.objects) ? obj.objects : [];
+  const filteredObjects = rawObjects.filter(
+    (item) => !(item && typeof item === 'object' && (item as Record<string, unknown>).type === 'frame')
+  );
+  if (filteredObjects.length !== rawObjects.length) {
+    migrated = true;
+    warnings.push('Removed unsupported legacy frame objects.');
+  }
+
   const normalized = {
     documentType: 'whiteboard',
     schemaVersion: CURRENT_WHITEBOARD_SCHEMA_VERSION,
@@ -92,7 +101,7 @@ export function migrateAndValidateWhiteboard(
       obj.viewport && typeof obj.viewport === 'object'
         ? obj.viewport
         : { x: 0, y: 0, zoom: 1 },
-    objects: Array.isArray(obj.objects) ? obj.objects : [],
+    objects: filteredObjects,
     assets: Array.isArray(obj.assets) ? obj.assets : [],
     revision: typeof obj.revision === 'number' ? obj.revision : 1,
     updatedAt: typeof obj.updatedAt === 'number' ? obj.updatedAt : Date.now(),

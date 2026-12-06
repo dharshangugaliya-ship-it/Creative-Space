@@ -60,18 +60,33 @@ export function applyThemeToDom(theme: ThemeMode): void {
   const prefersDark =
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const isAesthetic = theme === 'aesthetic';
+  const isAmethyst = theme === 'amethyst';
+  const isTiramisu = theme === 'tiramisu';
+  const isAurora = theme === 'aurora';
   const isBlush = theme === 'blush';
   const isLinen = theme === 'linen';
+  const isLavender = theme === 'lavender';
+  const isVelvet = theme === 'velvet';
+  const isBotanical = theme === 'botanical';
   const shouldBeDark =
-    !isAesthetic &&
+    !isAmethyst &&
+    !isTiramisu &&
+    !isAurora &&
     !isBlush &&
     !isLinen &&
+    !isLavender &&
+    !isVelvet &&
+    !isBotanical &&
     (theme === 'dark' || (theme === 'system' && prefersDark));
   root.classList.toggle('dark', shouldBeDark);
-  root.classList.toggle('aesthetic', isAesthetic);
+  root.classList.toggle('amethyst', isAmethyst);
+  root.classList.toggle('tiramisu', isTiramisu);
+  root.classList.toggle('aurora', isAurora);
   root.classList.toggle('blush', isBlush);
   root.classList.toggle('linen', isLinen);
+  root.classList.toggle('lavender', isLavender);
+  root.classList.toggle('velvet', isVelvet);
+  root.classList.toggle('botanical', isBotanical);
 
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {

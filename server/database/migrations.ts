@@ -145,6 +145,54 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 2,
+    name: 'remove_legacy_frames',
+    up: (db) => {
+      const rows = db
+        .prepare('SELECT id, content_json FROM boards')
+        .all() as Array<{ id: string; content_json: string }>;
+      for (const row of rows) {
+        try {
+          const parsed = JSON.parse(row.content_json) as { objects?: Array<{ type?: string }> };
+          if (Array.isArray(parsed.objects)) {
+            const filtered = parsed.objects.filter((o) => o && o.type !== 'frame');
+            if (filtered.length !== parsed.objects.length) {
+              parsed.objects = filtered;
+              db.prepare('UPDATE boards SET content_json = ? WHERE id = ?').run(
+                JSON.stringify(parsed),
+                row.id
+              );
+            }
+          }
+        } catch {
+          // Ignore malformed rows
+        }
+      }
+    },
+  },
+  {
+    version: 3,
+    name: 'replace_legacy_aesthetic_theme',
+    up: (db) => {
+      const row = db
+        .prepare("SELECT value_json FROM settings WHERE key = 'app_settings'")
+        .get() as { value_json: string } | undefined;
+      if (!row) return;
+      try {
+        const parsed = JSON.parse(row.value_json) as { theme?: string };
+        if (parsed.theme === 'aesthetic') {
+          parsed.theme = 'aurora';
+          db.prepare("UPDATE settings SET value_json = ?, updated_at = ? WHERE key = 'app_settings'").run(
+            JSON.stringify(parsed),
+            Date.now()
+          );
+        }
+      } catch {
+        // Ignore malformed settings JSON
+      }
+    },
+  },
 ];
 
 export function runMigrations(db: DatabaseSync): void {
@@ -213,19 +261,6 @@ export function seedInitialWorkspaceIfEmpty(db: DatabaseSync): void {
     },
     viewport: { x: 80, y: 60, zoom: 1 },
     objects: [
-      {
-        id: 'frame_1',
-        type: 'frame',
-        title: 'Core Workspace Flow',
-        x: 40,
-        y: 50,
-        width: 720,
-        height: 360,
-        rotation: 0,
-        zIndex: 1,
-        locked: false,
-        style: { stroke: '#94a3b8', fill: 'transparent', strokeWidth: 1.5, opacity: 1 },
-      },
       {
         id: 'rect_1',
         type: 'rect',
@@ -547,7 +582,7 @@ export function seedInitialWorkspaceIfEmpty(db: DatabaseSync): void {
                 },
                 {
                   type: 'tableCell',
-                  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Infinite canvas, shapes, freehand, frames' }] }],
+                  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Infinite canvas, shapes, freehand, sticky notes' }] }],
                 },
                 {
                   type: 'tableCell',

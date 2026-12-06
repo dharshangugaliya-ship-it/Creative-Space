@@ -65,21 +65,21 @@ const EmbeddedDrawingView: React.FC<NodeViewProps> = ({ node, deleteNode, select
     <NodeViewWrapper
       as="div"
       data-testid={`embedded-drawing-${drawingId}`}
-      className={`my-4 rounded-xl border bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream overflow-hidden transition-shadow ${
+      className={`my-4 rounded-xl border bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-surface botanical:bg-botanical-mist overflow-hidden transition-shadow ${
         selected
-          ? 'border-blue-600 ring-2 ring-blue-600/20 aesthetic:border-copper aesthetic:ring-copper/30 blush:border-blush-accent blush:ring-blush-accent/25 linen:border-linen-ink linen:ring-linen-ink/20'
-          : 'border-slate-200 dark:border-slate-700 aesthetic:border-mustard/35 blush:border-blush-rose linen:border-linen-taupe/60'
+          ? 'border-blue-600 ring-2 ring-blue-600/20 amethyst:border-amethyst-bright amethyst:ring-amethyst-bright/30 tiramisu:border-tiramisu-coffee tiramisu:ring-tiramisu-coffee/20 aurora:border-aurora-glow aurora:ring-aurora-glow/30 blush:border-blush-accent blush:ring-blush-accent/25 linen:border-linen-ink linen:ring-linen-ink/20 lavender:border-lavender-royal lavender:ring-lavender-royal/25 velvet:border-velvet-copper velvet:ring-velvet-copper/30 botanical:border-botanical-forest botanical:ring-botanical-forest/25'
+          : 'border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/35 tiramisu:border-tiramisu-border aurora:border-aurora-jade/55 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/30 botanical:border-botanical-sage'
       }`}
     >
-      <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 aesthetic:border-mustard/20 blush:border-blush-warm linen:border-linen-sand bg-slate-50 dark:bg-slate-800/60 aesthetic:bg-forest blush:bg-blush-mist linen:bg-linen-sand/45 flex items-center justify-between gap-2 select-none">
-        <span className="text-xs font-medium text-slate-600 dark:text-slate-300 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink tabular-nums">
+      <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-warm linen:border-linen-sand lavender:border-lavender-soft velvet:border-velvet-mustard/20 botanical:border-botanical-sage/55 bg-slate-50 dark:bg-slate-800/60 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-mascarpone/60 aurora:bg-aurora-fjord blush:bg-blush-mist linen:bg-linen-sand/45 lavender:bg-lavender-mist velvet:bg-velvet-deep botanical:bg-botanical-seafoam/60 flex items-center justify-between gap-2 select-none">
+        <span className="text-xs font-medium text-slate-600 dark:text-slate-300 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen tabular-nums">
           Editable Diagram · {drawing ? `${drawing.objects.length} objects` : 'Loading...'}
         </span>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => onOpenDrawingEditor(drawingId)}
-            className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-blue-600 text-white hover:bg-blue-700 aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:hover:bg-mustard blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate transition-colors cursor-pointer"
+            className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-blue-600 text-white hover:bg-blue-700 amethyst:bg-amethyst-bright amethyst:text-white amethyst:hover:bg-amethyst-royal tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream tiramisu:hover:bg-tiramisu-cocoa aurora:bg-aurora-glow aurora:text-aurora-abyss aurora:hover:bg-aurora-lime blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate lavender:bg-lavender-royal lavender:text-white lavender:hover:bg-lavender-plum velvet:bg-velvet-copper velvet:text-velvet-deep velvet:hover:bg-velvet-mustard botanical:bg-botanical-forest botanical:text-white botanical:hover:bg-botanical-evergreen transition-colors cursor-pointer"
           >
             <Pencil className="w-3 h-3" />
             <span>Edit Drawing</span>
@@ -88,7 +88,7 @@ const EmbeddedDrawingView: React.FC<NodeViewProps> = ({ node, deleteNode, select
             type="button"
             onClick={() => deleteNode()}
             aria-label={`Remove embedded drawing ${drawingId}`}
-            className="p-1 rounded-md text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate hover:text-red-600 aesthetic:hover:text-eggnog blush:hover:text-blush-accent-hover linen:hover:text-linen-ink hover:bg-slate-200/60 dark:hover:bg-slate-700 aesthetic:hover:bg-garnet/60 blush:hover:bg-blush-warm linen:hover:bg-linen-sand cursor-pointer"
+            className="p-1 rounded-md text-slate-400 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted hover:text-red-600 amethyst:hover:text-amethyst-ink tiramisu:hover:text-tiramisu-cocoa aurora:hover:text-aurora-ink blush:hover:text-blush-accent-hover linen:hover:text-linen-ink lavender:hover:text-lavender-plum velvet:hover:text-velvet-eggnog botanical:hover:text-botanical-evergreen hover:bg-slate-200/60 dark:hover:bg-slate-700 amethyst:hover:bg-amethyst-plum tiramisu:hover:bg-tiramisu-gold/25 aurora:hover:bg-aurora-jade blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -97,8 +97,11 @@ const EmbeddedDrawingView: React.FC<NodeViewProps> = ({ node, deleteNode, select
 
       <div
         onDoubleClick={() => onOpenDrawingEditor(drawingId)}
-        style={{ minHeight: `${Math.min(height, 320)}px` }}
-        className="w-full p-2 flex items-center justify-center bg-white cursor-pointer"
+        style={{
+          minHeight: `${Math.min(height, 320)}px`,
+          backgroundColor: drawing?.background || '#ffffff',
+        }}
+        className="w-full p-2 flex items-center justify-center cursor-pointer"
         title="Double-click to edit drawing"
       >
         {loading ? (

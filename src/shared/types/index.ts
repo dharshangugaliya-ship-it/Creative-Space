@@ -1,4 +1,15 @@
-export type ThemeMode = 'light' | 'dark' | 'system' | 'aesthetic' | 'blush' | 'linen';
+export type ThemeMode =
+  | 'light'
+  | 'dark'
+  | 'system'
+  | 'amethyst'
+  | 'tiramisu'
+  | 'aurora'
+  | 'blush'
+  | 'linen'
+  | 'lavender'
+  | 'velvet'
+  | 'botanical';
 
 export type GridType = 'dots' | 'lines' | 'none';
 
@@ -12,7 +23,6 @@ export type WhiteboardObjectType =
   | 'arrow'
   | 'text'
   | 'sticky'
-  | 'frame'
   | 'image';
 
 export interface Point {
@@ -48,7 +58,6 @@ export interface WhiteboardObjectBase {
   zIndex: number;
   locked: boolean;
   groupId?: string;
-  frameId?: string;
   style: ObjectStyle;
 }
 
@@ -80,11 +89,6 @@ export interface StickyObject extends WhiteboardObjectBase {
   stickyColor: string;
 }
 
-export interface FrameObject extends WhiteboardObjectBase {
-  type: 'frame';
-  title: string;
-}
-
 export interface ImageObject extends WhiteboardObjectBase {
   type: 'image';
   assetId: string;
@@ -98,7 +102,6 @@ export type WhiteboardObject =
   | ConnectorObject
   | TextObject
   | StickyObject
-  | FrameObject
   | ImageObject;
 
 export interface WhiteboardCanvasSettings {
@@ -152,6 +155,7 @@ export interface NotePageConfig {
   footerText: string;
   showPageNumbers: boolean;
   continuousWidth: ContinuousWidth;
+  backgroundColor?: string;
 }
 
 export interface TiptapJSONNode {

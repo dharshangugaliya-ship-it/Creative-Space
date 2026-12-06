@@ -32,8 +32,7 @@ export type WhiteboardTool =
   | 'line'
   | 'arrow'
   | 'sticky'
-  | 'text'
-  | 'frame';
+  | 'text';
 
 export interface ActiveToolStyle {
   stroke: string;
@@ -105,14 +104,19 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
   const lastTapRef = useRef<{ time: number; screenPt: Point; pointerType: string } | null>(null);
   const lastDblTriggerAtRef = useRef(0);
   const activeEditSessionRef = useRef<string | null>(null);
+  const onViewportChangeRef = useRef(onViewportChange);
+  const activePointersRef = useRef<Map<number, Point>>(new Map());
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
   const [draftTextObject, setDraftTextObject] = useState<TextObject | null>(null);
+  const editingIdRef = useRef<string | null>(null);
 
   objectsRef.current = objects;
   viewportRef.current = viewport;
   selectedIdsRef.current = new Set(selectedIds);
+  editingIdRef.current = editingId;
+  onViewportChangeRef.current = onViewportChange;
 
   useEffect(() => {
     if (editingId && textareaRef.current) {
@@ -128,7 +132,7 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
 
   useEffect(() => {
     requestDraw();
-  }, [objects, viewport, background, gridType, gridVisible, selectedIds, requestDraw]);
+  }, [objects, viewport, background, gridType, gridVisible, selectedIds, editingId, requestDraw]);
 
   // Ensure Google Fonts used by canvas objects/tool are fetched and trigger a redraw once loaded
   useEffect(() => {
@@ -170,11 +174,26 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
         if (ctx) {
           ctx.save();
           ctx.scale(dpr, dpr);
+          const rawSceneObjects = previewObjectsRef.current ?? objectsRef.current;
+          const activeEditId = editingIdRef.current;
+          const sceneObjects = activeEditId
+            ? rawSceneObjects.map((o) =>
+                o.id === activeEditId &&
+                (o.type === 'text' ||
+                  o.type === 'sticky' ||
+                  o.type === 'rect' ||
+                  o.type === 'ellipse' ||
+                  o.type === 'diamond' ||
+                  o.type === 'triangle')
+                  ? { ...o, text: '' }
+                  : o
+              )
+            : rawSceneObjects;
           renderWhiteboardScene(
             ctx,
             rect.width,
             rect.height,
-            previewObjectsRef.current ?? objectsRef.current,
+            sceneObjects,
             viewportRef.current,
             {
               background,
@@ -227,6 +246,7 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
     mode:
       | 'none'
       | 'pan'
+      | 'pinch'
       | 'pen'
       | 'erase'
       | 'create-shape'
@@ -243,6 +263,8 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
     draftId?: string;
     penPoints?: Point[];
     moved?: boolean;
+    pinchStartDist?: number;
+    pinchStartMid?: Point;
   }>({
     mode: 'none',
     startScreen: { x: 0, y: 0 },
@@ -295,6 +317,27 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
     if (editingId) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
+    activePointersRef.current.set(e.pointerId, screenPt);
+
+    if (activePointersRef.current.size === 2) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      previewObjectsRef.current = null;
+      marqueeRef.current = null;
+      requestDraw();
+      interactionRef.current = {
+        mode: 'pinch',
+        startScreen: mid,
+        startWorld: screenToWorld(mid, viewportRef.current),
+        startViewport: { ...viewportRef.current },
+        initialObjects: objectsRef.current,
+        pinchStartDist: Math.max(1, dist),
+        pinchStartMid: mid,
+      };
+      return;
+    }
+
     const worldPt = screenToWorld(screenPt, viewportRef.current);
 
     if (e.button === 1 || tool === 'hand' || spaceDownRef.current) {
@@ -408,57 +451,34 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
       tool === 'rect' ||
       tool === 'ellipse' ||
       tool === 'diamond' ||
-      tool === 'triangle' ||
-      tool === 'frame'
+      tool === 'triangle'
     ) {
       const id = createId(tool);
       const nextZ =
-        tool === 'frame'
-          ? 0
-          : objectsRef.current.reduce((max, o) => Math.max(max, o.zIndex), 0) + 1;
+        objectsRef.current.reduce((max, o) => Math.max(max, o.zIndex), 0) + 1;
       const sx = snapToGrid ? snapValue(worldPt.x) : worldPt.x;
       const sy = snapToGrid ? snapValue(worldPt.y) : worldPt.y;
-      const draft: WhiteboardObject =
-        tool === 'frame'
-          ? {
-              id,
-              type: 'frame',
-              title: 'Frame',
-              x: sx,
-              y: sy,
-              width: 10,
-              height: 10,
-              rotation: 0,
-              zIndex: nextZ,
-              locked: false,
-              style: {
-                stroke: '#94a3b8',
-                fill: 'transparent',
-                strokeWidth: 1.5,
-                opacity: 1,
-              },
-            }
-          : {
-              id,
-              type: tool,
-              x: sx,
-              y: sy,
-              width: 10,
-              height: 10,
-              rotation: 0,
-              zIndex: nextZ,
-              locked: false,
-              text: '',
-              style: {
-                stroke: toolStyle.stroke,
-                fill: toolStyle.fill,
-                strokeWidth: toolStyle.strokeWidth,
-                opacity: toolStyle.opacity,
-                fontSize: toolStyle.fontSize,
-                fontFamily: resolveFontCssFamily(toolStyle.fontFamily),
-                dashed: toolStyle.dashed,
-              },
-            };
+      const draft: WhiteboardObject = {
+        id,
+        type: tool,
+        x: sx,
+        y: sy,
+        width: 10,
+        height: 10,
+        rotation: 0,
+        zIndex: nextZ,
+        locked: false,
+        text: '',
+        style: {
+          stroke: toolStyle.stroke,
+          fill: toolStyle.fill,
+          strokeWidth: toolStyle.strokeWidth,
+          opacity: toolStyle.opacity,
+          fontSize: toolStyle.fontSize,
+          fontFamily: resolveFontCssFamily(toolStyle.fontFamily),
+          dashed: toolStyle.dashed,
+        },
+      };
       previewObjectsRef.current = [...objectsRef.current, draft];
       interactionRef.current = {
         mode: 'create-shape',
@@ -476,7 +496,7 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
       const id = createId(tool);
       const nextZ =
         objectsRef.current.reduce((max, o) => Math.max(max, o.zIndex), 0) + 1;
-      const hitStart = hitTestTopObject(worldPt, objectsRef.current, 12);
+      const hitStart = hitTestTopObject(worldPt, objectsRef.current, 12 / viewportRef.current.zoom);
       const p1 =
         hitStart && hitStart.type !== 'line' && hitStart.type !== 'arrow' && hitStart.type !== 'pen'
           ? getShapeAnchorPoint(hitStart, worldPt)
@@ -585,6 +605,30 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
     if (inter.mode === 'none') return;
 
     const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, screenPt);
+    }
+
+    if (inter.mode === 'pinch' && activePointersRef.current.size >= 2) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.max(1, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      const startDist = inter.pinchStartDist || dist;
+      const startMid = inter.pinchStartMid || mid;
+      const startVp = inter.startViewport;
+      const nextZoom = Math.min(5.0, Math.max(0.1, startVp.zoom * (dist / startDist)));
+      const worldAtStartMid = screenToWorld(startMid, startVp);
+      onViewportChangeRef.current(
+        {
+          x: mid.x - worldAtStartMid.x * nextZoom,
+          y: mid.y - worldAtStartMid.y * nextZoom,
+          zoom: nextZoom,
+        },
+        false
+      );
+      return;
+    }
+
     const worldPt = screenToWorld(screenPt, viewportRef.current);
 
     if (inter.mode === 'pan') {
@@ -658,7 +702,7 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
     }
 
     if (inter.mode === 'create-connector' && inter.draftId) {
-      const hitEnd = hitTestTopObject(worldPt, inter.initialObjects, 12);
+      const hitEnd = hitTestTopObject(worldPt, inter.initialObjects, 12 / viewportRef.current.zoom);
       const p2 =
         hitEnd && hitEnd.type !== 'line' && hitEnd.type !== 'arrow' && hitEnd.type !== 'pen'
           ? getShapeAnchorPoint(hitEnd, worldPt)
@@ -691,21 +735,6 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
       }
 
       const movedSet = new Set(selectedIdsRef.current);
-      // If a frame is selected, also move objects whose center lies inside that frame
-      for (const obj of inter.initialObjects) {
-        if (obj.type === 'frame' && movedSet.has(obj.id)) {
-          for (const inner of inter.initialObjects) {
-            if (inner.id !== obj.id) {
-              const b = getObjectBounds(inner);
-              const cx = b.x + b.width / 2;
-              const cy = b.y + b.height / 2;
-              if (cx >= obj.x && cx <= obj.x + obj.width && cy >= obj.y && cy <= obj.y + obj.height) {
-                movedSet.add(inner.id);
-              }
-            }
-          }
-        }
-      }
 
       previewObjectsRef.current = inter.initialObjects.map((o) => {
         if (!movedSet.has(o.id) || o.locked) return o;
@@ -822,7 +851,22 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
     }
   };
 
+  const handlePointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    if (interactionRef.current.mode === 'pinch' && activePointersRef.current.size < 2) {
+      onViewportChangeRef.current(viewportRef.current, true);
+      interactionRef.current = {
+        mode: 'none',
+        startScreen: { x: 0, y: 0 },
+        startWorld: { x: 0, y: 0 },
+        startViewport: viewportRef.current,
+        initialObjects: objectsRef.current,
+      };
+    }
+  };
+
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    activePointersRef.current.delete(e.pointerId);
     const inter = interactionRef.current;
     const mode = inter.mode;
     const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
@@ -830,6 +874,20 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
       screenPt.x - inter.startScreen.x,
       screenPt.y - inter.startScreen.y
     );
+
+    if (mode === 'pinch') {
+      if (activePointersRef.current.size < 2) {
+        interactionRef.current = {
+          mode: 'none',
+          startScreen: { x: 0, y: 0 },
+          startWorld: { x: 0, y: 0 },
+          startViewport: viewportRef.current,
+          initialObjects: objectsRef.current,
+        };
+        onViewportChangeRef.current(viewportRef.current, true);
+      }
+      return;
+    }
 
     interactionRef.current = {
       mode: 'none',
@@ -876,14 +934,14 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
     if ((mode === 'create-shape' || mode === 'create-connector') && previewObjectsRef.current && inter.draftId) {
       let committed = previewObjectsRef.current;
       const created = committed.find((o) => o.id === inter.draftId);
-      if (created && (created.type === 'rect' || created.type === 'ellipse' || created.type === 'diamond' || created.type === 'triangle' || created.type === 'frame')) {
+      if (created && (created.type === 'rect' || created.type === 'ellipse' || created.type === 'diamond' || created.type === 'triangle')) {
         if (created.width < 20 && created.height < 20) {
           committed = committed.map((o) =>
             o.id === inter.draftId
               ? {
                   ...o,
-                  width: created.type === 'frame' ? 420 : 140,
-                  height: created.type === 'frame' ? 280 : 90,
+                  width: 140,
+                  height: 90,
                 }
               : o
           );
@@ -930,24 +988,61 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
     previewObjectsRef.current = null;
   };
 
-  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
-    const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
-    if (e.ctrlKey || e.metaKey) {
-      const factor = e.deltaY < 0 ? 1.1 : 0.91;
-      const next = zoomAtScreenPoint(viewportRef.current, screenPt, viewportRef.current.zoom * factor);
-      onViewportChange(next, true);
-    } else {
-      onViewportChange(
-        {
-          ...viewportRef.current,
-          x: viewportRef.current.x - e.deltaX,
-          y: viewportRef.current.y - e.deltaY,
-        },
-        true
-      );
-    }
-  };
+  // Non-passive wheel & Safari gesture listeners so pinch-to-zoom and Ctrl+wheel zoom ONLY the canvas, never the browser page
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const onWheel = (e: WheelEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isPinchOrCtrl = e.ctrlKey || e.metaKey;
+      if (!isPinchOrCtrl && target?.tagName === 'TEXTAREA') {
+        return;
+      }
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const rect = container.getBoundingClientRect();
+      const screenPt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      const dx = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;
+
+      if (isPinchOrCtrl) {
+        const clamped = Math.max(-45, Math.min(45, dy));
+        const factor = Math.exp(-clamped * 0.0045);
+        const next = zoomAtScreenPoint(
+          viewportRef.current,
+          screenPt,
+          viewportRef.current.zoom * factor
+        );
+        onViewportChangeRef.current(next, true);
+      } else {
+        onViewportChangeRef.current(
+          {
+            ...viewportRef.current,
+            x: viewportRef.current.x - dx,
+            y: viewportRef.current.y - dy,
+          },
+          true
+        );
+      }
+    };
+
+    const onGesture = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+
+    container.addEventListener('wheel', onWheel, { passive: false });
+    container.addEventListener('gesturestart', onGesture, { passive: false } as AddEventListenerOptions);
+    container.addEventListener('gesturechange', onGesture, { passive: false } as AddEventListenerOptions);
+    return () => {
+      container.removeEventListener('wheel', onWheel);
+      container.removeEventListener('gesturestart', onGesture);
+      container.removeEventListener('gesturechange', onGesture);
+    };
+  }, []);
 
   const startNewTextAtWorldPoint = (worldPt: Point) => {
     const nextZ = objectsRef.current.reduce((max, o) => Math.max(max, o.zIndex), 0) + 1;
@@ -1000,11 +1095,6 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
         setDraftTextObject(null);
         setEditingId(hit.id);
         setEditingText(hit.text || '');
-      } else if (hit.type === 'frame') {
-        activeEditSessionRef.current = hit.id;
-        setDraftTextObject(null);
-        setEditingId(hit.id);
-        setEditingText(hit.title || '');
       }
       return;
     }
@@ -1048,7 +1138,6 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
 
     const updated = objectsRef.current.map((o) => {
       if (o.id !== currentId) return o;
-      if (o.type === 'frame') return { ...o, title: editingText || 'Frame' };
       if (
         o.type === 'sticky' ||
         o.type === 'text' ||
@@ -1091,38 +1180,95 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        onWheel={handleWheel}
+        onPointerCancel={handlePointerCancel}
         onDoubleClick={handleDoubleClick}
         className={`w-full h-full block touch-none ${cursorClass}`}
       />
 
-      {editingObject && (
-        <textarea
-          ref={textareaRef}
-          autoFocus
-          aria-label="Edit canvas object text"
-          placeholder="Type text..."
-          value={editingText}
-          onChange={(e) => setEditingText(e.target.value)}
-          onBlur={commitInlineText}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
-              e.preventDefault();
-              commitInlineText();
-            }
-          }}
-          style={{
-            position: 'absolute',
-            left: `${editingObject.x * viewport.zoom + viewport.x}px`,
-            top: `${(editingObject.type === 'frame' ? editingObject.y - 32 : editingObject.y) * viewport.zoom + viewport.y}px`,
-            width: `${Math.max(180, editingObject.width * viewport.zoom)}px`,
-            height: `${editingObject.type === 'frame' ? 32 : Math.max(48, editingObject.height * viewport.zoom)}px`,
-            fontFamily: resolveFontCssFamily(editingObject.style.fontFamily || DEFAULT_FONT_CSS),
-            fontSize: `${Math.max(12, (editingObject.style.fontSize || (editingObject.type === 'text' ? 18 : 15)) * viewport.zoom)}px`,
-          }}
-          className="p-2 rounded-md border-2 border-blue-600 bg-white text-slate-900 placeholder:text-slate-400 shadow-lg resize-none focus:outline-none z-20"
-        />
-      )}
+      {editingObject && (() => {
+        const isTextObj = editingObject.type === 'text';
+        const isStickyObj = editingObject.type === 'sticky';
+        const isShapeObj =
+          editingObject.type === 'rect' ||
+          editingObject.type === 'ellipse' ||
+          editingObject.type === 'diamond' ||
+          editingObject.type === 'triangle';
+
+        let boxX = editingObject.x;
+        let boxY = editingObject.y;
+        let boxW = editingObject.width;
+        let boxH = editingObject.height;
+        if (editingObject.type === 'diamond') {
+          boxX = editingObject.x + editingObject.width * 0.15;
+          boxY = editingObject.y + editingObject.height * 0.15;
+          boxW = editingObject.width * 0.7;
+          boxH = editingObject.height * 0.7;
+        } else if (editingObject.type === 'triangle') {
+          boxX = editingObject.x + editingObject.width * 0.15;
+          boxY = editingObject.y + editingObject.height * 0.35;
+          boxW = editingObject.width * 0.7;
+          boxH = editingObject.height * 0.55;
+        }
+
+        const defaultFs = isTextObj ? 18 : isStickyObj ? 15 : 14;
+        const fs = editingObject.style.fontSize || defaultFs;
+
+        return (
+          <textarea
+            ref={textareaRef}
+            autoFocus
+            aria-label="Edit canvas object text"
+            placeholder="Type text..."
+            value={editingText}
+            onChange={(e) => setEditingText(e.target.value)}
+            onBlur={commitInlineText}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
+                e.preventDefault();
+                commitInlineText();
+              }
+            }}
+            style={{
+              position: 'absolute',
+              left: `${boxX * viewport.zoom + viewport.x}px`,
+              top: `${boxY * viewport.zoom + viewport.y}px`,
+              width: `${Math.max(isTextObj ? 180 : 64, boxW * viewport.zoom)}px`,
+              height: `${Math.max(isTextObj ? 48 : 36, boxH * viewport.zoom)}px`,
+              fontFamily: resolveFontCssFamily(editingObject.style.fontFamily || DEFAULT_FONT_CSS),
+              fontSize: `${Math.max(11, fs * viewport.zoom)}px`,
+              backgroundColor: 'transparent',
+              ...(isTextObj
+                ? {
+                    padding: `${4 * viewport.zoom}px`,
+                    lineHeight: 1.35,
+                    fontWeight: 500,
+                    color: editingObject.style.textColor || editingObject.style.stroke || '#0f172a',
+                  }
+                : isStickyObj
+                ? {
+                    padding: `${14 * viewport.zoom}px ${12 * viewport.zoom}px`,
+                    lineHeight: 1.35,
+                    fontWeight: 400,
+                    textAlign: 'left' as const,
+                    color: '#0f172a',
+                  }
+                : {
+                    padding: `${6 * viewport.zoom}px`,
+                    lineHeight: 1.3,
+                    fontWeight: 500,
+                    textAlign: 'center' as const,
+                    color: editingObject.style.textColor || '#0f172a',
+                  }),
+              ...(isShapeObj || isStickyObj
+                ? {
+                    opacity: editingObject.style.opacity ?? 1,
+                  }
+                : {}),
+            }}
+            className="rounded border border-dashed border-blue-500/70 bg-transparent placeholder:text-slate-400/70 resize-none focus:outline-none z-20"
+          />
+        );
+      })()}
     </div>
   );
 };

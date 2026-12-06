@@ -20,9 +20,14 @@ export function isStandaloneDisplayMode(
 }
 
 export function getThemeBarColor(theme: ThemeMode, prefersDark = false): string {
-  if (theme === 'aesthetic') return '#1E3226';
+  if (theme === 'amethyst') return '#0F0529';
+  if (theme === 'tiramisu') return '#FAF7F0';
+  if (theme === 'aurora') return '#021C25';
   if (theme === 'blush') return '#F9F4F4';
   if (theme === 'linen') return '#FAF7F2';
+  if (theme === 'lavender') return '#EBE8F9';
+  if (theme === 'velvet') return '#1E3226';
+  if (theme === 'botanical') return '#D7EFE5';
   const useDark = theme === 'dark' || (theme === 'system' && prefersDark);
   return useDark ? '#020617' : '#f8fafc';
 }

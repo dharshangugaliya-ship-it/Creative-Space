@@ -163,25 +163,6 @@ export function drawObject(
     return;
   }
 
-  if (obj.type === 'frame') {
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.07)';
-    ctx.strokeStyle = stroke || '#94a3b8';
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([6, 4]);
-    ctx.beginPath();
-    ctx.roundRect(obj.x, obj.y, obj.width, obj.height, 8);
-    ctx.fill();
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.font = '600 13px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = '#475569';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'bottom';
-    ctx.fillText(obj.title || 'Frame', obj.x + 6, obj.y - 6);
-    ctx.restore();
-    return;
-  }
-
   if (obj.type === 'rect') {
     ctx.beginPath();
     ctx.roundRect(obj.x, obj.y, obj.width, obj.height, 8);
@@ -545,10 +526,21 @@ export function renderWhiteboardScene(
   ctx.fillStyle = options.background || '#ffffff';
   ctx.fillRect(0, 0, width, height);
 
-  const isDarkBg =
-    options.background.toLowerCase() === '#0f172a' ||
-    options.background.toLowerCase() === '#0b1120' ||
-    options.background.toLowerCase() === '#1e293b';
+  const isDarkBg = (() => {
+    const raw = (options.background || '').trim().replace(/^#/, '');
+    const hex =
+      raw.length === 3
+        ? raw
+            .split('')
+            .map((ch) => ch + ch)
+            .join('')
+        : raw;
+    if (!/^[0-9a-fA-F]{6}$/.test(hex)) return false;
+    const r = parseInt(hex.slice(0, 2), 16);
+    const g = parseInt(hex.slice(2, 4), 16);
+    const b = parseInt(hex.slice(4, 6), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.48;
+  })();
 
   if (options.gridVisible) {
     drawGrid(ctx, width, height, viewport, options.gridType, isDarkBg);

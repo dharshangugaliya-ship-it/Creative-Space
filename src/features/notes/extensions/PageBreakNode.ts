@@ -24,7 +24,7 @@ export const PageBreakNode = Node.create({
       mergeAttributes(HTMLAttributes, {
         'data-page-break': 'true',
         class:
-          'my-6 border-t-2 border-dashed border-slate-300 dark:border-slate-700 aesthetic:border-copper/60 blush:border-blush-rose linen:border-linen-taupe pt-1 text-center text-[11px] font-mono text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate select-none',
+          'my-6 border-t-2 border-dashed border-slate-300 dark:border-slate-700 amethyst:border-amethyst-soft/60 tiramisu:border-tiramisu-gold aurora:border-aurora-jade pt-1 text-center text-[11px] font-mono text-slate-400 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:border-blush-rose blush:text-blush-muted linen:border-linen-taupe linen:text-linen-slate lavender:border-lavender-iris lavender:text-lavender-muted velvet:border-velvet-copper velvet:text-velvet-mustard botanical:border-botanical-sage botanical:text-botanical-muted select-none',
       }),
       'Page Break',
     ];

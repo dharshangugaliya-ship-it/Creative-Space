@@ -40,6 +40,7 @@ import {
   Link2,
   List,
   ListOrdered,
+  Palette,
   PenTool,
   Plus,
   Quote,
@@ -60,6 +61,12 @@ import {
 } from 'lucide-react';
 import { workspaceApi } from '../../services/api';
 import { SaveQueueCoordinator, type SaveStatus } from '../../services/save-coordinator';
+import {
+  isDarkHexColor,
+  NOTE_HIGHLIGHT_SWATCHES,
+  NOTE_PAGE_BG_SWATCHES,
+  NOTE_TEXT_COLOR_SWATCHES,
+} from '../../shared/constants/colors';
 import { findWorkspaceFont, WORKSPACE_FONTS } from '../../shared/constants/fonts';
 import type {
   EmbeddedDrawingDocument,
@@ -106,19 +113,25 @@ export const NotesWorkspace: React.FC = () => {
   const [editingDrawing, setEditingDrawing] = useState<EmbeddedDrawingDocument | null>(null);
   const [showPageConfig, setShowPageConfig] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
+  const [showColorMenu, setShowColorMenu] = useState<'page' | 'text' | 'highlight' | null>(null);
   const [showFindBar, setShowFindBar] = useState(false);
   const [findQuery, setFindQuery] = useState('');
   const [replaceText, setReplaceText] = useState('');
   const [linkPromptOpen, setLinkPromptOpen] = useState(false);
   const [linkUrlInput, setLinkUrlInput] = useState('https://');
   const [lineSpacing, setLineSpacing] = useState<number>(settings.defaultLineSpacing || 1.6);
+  const [pageZoom, setPageZoom] = useState(1);
+
+  const clampNoteZoom = (z: number) => Math.min(2, Math.max(0.5, z));
 
   const noteRef = useRef<NoteDocument | null>(null);
+  const editingDrawingRef = useRef<EmbeddedDrawingDocument | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const isHydratingRef = useRef(false);
 
   noteRef.current = note;
+  editingDrawingRef.current = editingDrawing;
 
   const saveCoordinatorRef = useRef<SaveQueueCoordinator<NoteDocument> | null>(null);
   if (!saveCoordinatorRef.current) {
@@ -264,15 +277,25 @@ export const NotesWorkspace: React.FC = () => {
     };
   }, [activeNoteId, editor, showToast]);
 
-  // Ctrl+F Find & Replace shortcut
+  // Ctrl+F Find & Replace, Ctrl+S Save, and Ctrl +/-/0 Note Zoom shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (editingDrawingRef.current) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         setShowFindBar((v) => !v);
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         void saveCoordinatorRef.current?.flush();
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) {
+        e.preventDefault();
+        setPageZoom((z) => clampNoteZoom(z * 1.25));
+      } else if ((e.ctrlKey || e.metaKey) && e.key === '-') {
+        e.preventDefault();
+        setPageZoom((z) => clampNoteZoom(z * 0.8));
+      } else if ((e.ctrlKey || e.metaKey) && e.key === '0') {
+        e.preventDefault();
+        setPageZoom(1);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -405,7 +428,12 @@ export const NotesWorkspace: React.FC = () => {
     if (!note || !editor) return;
     setShowExportMenu(false);
     const clean = sanitizeImportedHtml(editor.getHTML());
-    const doc = `<!doctype html><html><head><meta charset="utf-8"><title>${note.title}</title></head><body><h1>${note.title}</h1>${clean}</body></html>`;
+    const bg = note.pageConfig.backgroundColor;
+    const bodyStyle =
+      bg && bg !== 'auto'
+        ? ` style="background-color:${bg};color:${isDarkHexColor(bg) ? '#FAF7F2' : '#0f172a'};padding:2rem;font-family:sans-serif;"`
+        : '';
+    const doc = `<!doctype html><html><head><meta charset="utf-8"><title>${note.title}</title></head><body${bodyStyle}><h1>${note.title}</h1>${clean}</body></html>`;
     const blob = new Blob([doc], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -472,15 +500,15 @@ export const NotesWorkspace: React.FC = () => {
   }, [editor]);
 
   return (
-    <div className="flex-1 flex overflow-hidden bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-canvas">
+    <div className="flex-1 flex overflow-hidden bg-slate-50 dark:bg-slate-950 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-canvas lavender:bg-lavender-mist velvet:bg-velvet-deep botanical:bg-botanical-mist">
       {/* Left Notebook & Document Sidebar */}
       <aside
         aria-label="Notebooks and notes sidebar"
-        className="w-64 border-r border-slate-200 dark:border-slate-800 aesthetic:border-mustard/20 blush:border-blush-rose linen:border-linen-taupe/55 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream flex flex-col shrink-0 hidden md:flex"
+        className="w-64 border-r border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white flex flex-col shrink-0 hidden md:flex"
       >
-        <div className="p-3 border-b border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15 blush:border-blush-warm linen:border-linen-sand space-y-2">
+        <div className="p-3 border-b border-slate-100 dark:border-slate-800 amethyst:border-amethyst-soft/15 tiramisu:border-tiramisu-border/55 aurora:border-aurora-teal/55 blush:border-blush-warm linen:border-linen-sand lavender:border-lavender-petal/60 velvet:border-velvet-raised botanical:border-botanical-sage/60 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen">
               Notebooks
             </span>
             <button
@@ -492,7 +520,7 @@ export const NotesWorkspace: React.FC = () => {
                 )
               }
               aria-label="New Note"
-              className="flex items-center gap-1 px-2 py-1 text-xs font-medium rounded bg-teal-600 text-white hover:bg-teal-700 aesthetic:bg-garnet aesthetic:text-eggnog aesthetic:hover:bg-copper aesthetic:hover:text-forest-deep blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate cursor-pointer"
+              className="flex items-center gap-1 px-2 py-1 text-xs font-medium rounded bg-teal-600 text-white hover:bg-teal-700 amethyst:bg-amethyst-bright amethyst:text-white amethyst:hover:bg-amethyst-royal tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream tiramisu:hover:bg-tiramisu-cocoa aurora:bg-aurora-glow aurora:text-aurora-abyss aurora:hover:bg-aurora-lime blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate lavender:bg-lavender-plum lavender:text-white lavender:hover:bg-lavender-royal velvet:bg-velvet-copper velvet:text-velvet-deep velvet:hover:bg-velvet-mustard botanical:bg-botanical-forest botanical:text-white botanical:hover:bg-botanical-evergreen cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>New Note</span>
@@ -514,12 +542,12 @@ export const NotesWorkspace: React.FC = () => {
               value={newNotebookName}
               onChange={(e) => setNewNotebookName(e.target.value)}
               placeholder="Add notebook..."
-              className="flex-1 px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink aesthetic:placeholder:text-mustard/60 blush:placeholder:text-blush-muted/70 linen:placeholder:text-linen-slate/70"
+              className="flex-1 px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-slate-50 dark:bg-slate-950 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone/60 aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-sand/45 lavender:bg-lavender-mist/70 velvet:bg-velvet-deep botanical:bg-botanical-mist/60 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen amethyst:placeholder:text-amethyst-muted/60 tiramisu:placeholder:text-tiramisu-muted/65 aurora:placeholder:text-aurora-muted/60 blush:placeholder:text-blush-muted/70 linen:placeholder:text-linen-slate/70 lavender:placeholder:text-lavender-muted/70 velvet:placeholder:text-velvet-mustard/65 botanical:placeholder:text-botanical-muted/70"
             />
             <button
               type="submit"
               aria-label="Create notebook"
-              className="p-1.5 rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
+              className="p-1.5 rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
             >
               <FolderPlus className="w-3.5 h-3.5" />
             </button>
@@ -527,14 +555,14 @@ export const NotesWorkspace: React.FC = () => {
         </div>
 
         {/* Notebook filters */}
-        <div className="px-2 py-2 border-b border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15 blush:border-blush-warm linen:border-linen-sand space-y-0.5">
+        <div className="px-2 py-2 border-b border-slate-100 dark:border-slate-800 amethyst:border-amethyst-soft/15 tiramisu:border-tiramisu-border/55 aurora:border-aurora-teal/55 blush:border-blush-warm linen:border-linen-sand lavender:border-lavender-petal/60 velvet:border-velvet-raised botanical:border-botanical-sage/60 space-y-0.5">
           <button
             type="button"
             onClick={() => setSelectedNotebookId('all')}
             className={`w-full text-left px-2.5 py-1.5 text-xs rounded-md cursor-pointer ${
               selectedNotebookId === 'all'
-                ? 'bg-slate-100 dark:bg-slate-800 aesthetic:bg-forest-raised blush:bg-blush-soft linen:bg-linen-sand font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink'
-                : 'text-slate-600 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate hover:bg-slate-50 dark:hover:bg-slate-800/50 aesthetic:hover:bg-forest-raised/60 blush:hover:bg-blush-mist linen:hover:bg-linen-sand/50'
+                ? 'bg-slate-100 dark:bg-slate-800 amethyst:bg-amethyst-raised tiramisu:bg-tiramisu-mascarpone aurora:bg-aurora-pine blush:bg-blush-soft linen:bg-linen-sand lavender:bg-lavender-soft velvet:bg-velvet-raised botanical:bg-botanical-seafoam font-semibold text-slate-900 dark:text-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen'
+                : 'text-slate-600 dark:text-slate-400 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted hover:bg-slate-50 dark:hover:bg-slate-800/50 amethyst:hover:bg-amethyst-raised/60 tiramisu:hover:bg-tiramisu-mascarpone/60 aurora:hover:bg-aurora-pine/60 blush:hover:bg-blush-mist linen:hover:bg-linen-sand/50 lavender:hover:bg-lavender-mist velvet:hover:bg-velvet-raised/60 botanical:hover:bg-botanical-mist'
             }`}
           >
             All Documents ({notes.length})
@@ -546,8 +574,8 @@ export const NotesWorkspace: React.FC = () => {
               onClick={() => setSelectedNotebookId(nb.id)}
               className={`w-full text-left px-2.5 py-1.5 text-xs rounded-md truncate cursor-pointer ${
                 selectedNotebookId === nb.id
-                  ? 'bg-slate-100 dark:bg-slate-800 aesthetic:bg-forest-raised blush:bg-blush-soft linen:bg-linen-sand font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink'
-                  : 'text-slate-600 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate hover:bg-slate-50 dark:hover:bg-slate-800/50 aesthetic:hover:bg-forest-raised/60 blush:hover:bg-blush-mist linen:hover:bg-linen-sand/50'
+                  ? 'bg-slate-100 dark:bg-slate-800 amethyst:bg-amethyst-raised tiramisu:bg-tiramisu-mascarpone aurora:bg-aurora-pine blush:bg-blush-soft linen:bg-linen-sand lavender:bg-lavender-soft velvet:bg-velvet-raised botanical:bg-botanical-seafoam font-semibold text-slate-900 dark:text-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen'
+                  : 'text-slate-600 dark:text-slate-400 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted hover:bg-slate-50 dark:hover:bg-slate-800/50 amethyst:hover:bg-amethyst-raised/60 tiramisu:hover:bg-tiramisu-mascarpone/60 aurora:hover:bg-aurora-pine/60 blush:hover:bg-blush-mist linen:hover:bg-linen-sand/50 lavender:hover:bg-lavender-mist velvet:hover:bg-velvet-raised/60 botanical:hover:bg-botanical-mist'
               }`}
             >
               {nb.name}
@@ -564,8 +592,8 @@ export const NotesWorkspace: React.FC = () => {
                 key={n.id}
                 className={`group flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg transition-colors ${
                   active
-                    ? 'bg-teal-50 dark:bg-teal-950/40 aesthetic:bg-garnet/65 blush:bg-blush-soft linen:bg-linen-sand text-teal-900 dark:text-teal-200 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink'
-                    : 'hover:bg-slate-100 dark:hover:bg-slate-800/70 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-mist linen:hover:bg-linen-sand/50 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink'
+                    ? 'bg-teal-50 dark:bg-teal-950/40 amethyst:bg-amethyst-plum/70 tiramisu:bg-tiramisu-gold/30 aurora:bg-aurora-jade/55 blush:bg-blush-soft linen:bg-linen-sand lavender:bg-lavender-soft velvet:bg-velvet-raised botanical:bg-botanical-seafoam text-teal-900 dark:text-teal-200 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen'
+                    : 'hover:bg-slate-100 dark:hover:bg-slate-800/70 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-mist linen:hover:bg-linen-sand/50 lavender:hover:bg-lavender-mist velvet:hover:bg-velvet-raised/60 botanical:hover:bg-botanical-mist amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen'
                 }`}
               >
                 <button
@@ -574,10 +602,10 @@ export const NotesWorkspace: React.FC = () => {
                   className="flex-1 text-left min-w-0 cursor-pointer"
                 >
                   <div className="text-xs font-semibold truncate flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 shrink-0 aesthetic:text-mustard blush:text-blush-accent linen:text-linen-slate" />
+                    <FileText className="w-3.5 h-3.5 shrink-0 amethyst:text-amethyst-soft tiramisu:text-tiramisu-caramel aurora:text-aurora-glow blush:text-blush-accent linen:text-linen-slate lavender:text-lavender-plum velvet:text-velvet-copper botanical:text-botanical-forest" />
                     <span className="truncate">{n.title}</span>
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 aesthetic:text-mustard/85 blush:text-blush-muted/85 linen:text-linen-slate/90 tabular-nums mt-0.5">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 amethyst:text-amethyst-muted/85 tiramisu:text-tiramisu-muted/85 aurora:text-aurora-muted/85 blush:text-blush-muted/85 linen:text-linen-slate/90 lavender:text-lavender-muted/85 velvet:text-velvet-mustard/85 botanical:text-botanical-muted/85 tabular-nums mt-0.5">
                     {n.wordCount} words · {n.layoutMode === 'page' ? 'Page' : 'Continuous'}
                   </div>
                 </button>
@@ -585,7 +613,7 @@ export const NotesWorkspace: React.FC = () => {
                   type="button"
                   onClick={() => void deleteNote(n.id)}
                   aria-label={`Delete note ${n.title}`}
-                  className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate hover:text-red-600 aesthetic:hover:text-eggnog blush:hover:text-blush-accent-hover linen:hover:text-linen-ink rounded cursor-pointer"
+                  className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted hover:text-red-600 amethyst:hover:text-amethyst-ink tiramisu:hover:text-tiramisu-coffee aurora:hover:text-aurora-ink blush:hover:text-blush-accent-hover linen:hover:text-linen-ink lavender:hover:text-lavender-ink velvet:hover:text-velvet-eggnog botanical:hover:text-botanical-evergreen rounded cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -598,18 +626,18 @@ export const NotesWorkspace: React.FC = () => {
       {/* Main Editor Column */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {loading ? (
-          <div className="flex-1 flex items-center justify-center text-sm text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
+          <div className="flex-1 flex items-center justify-center text-sm text-slate-500 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted">
             Loading document...
           </div>
         ) : !note || !editor ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-4 p-6">
-            <p className="text-sm text-slate-600 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
+            <p className="text-sm text-slate-600 dark:text-slate-400 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted">
               No note selected.
             </p>
             <button
               type="button"
               onClick={() => void createAndOpenNote('Untitled Note')}
-              className="px-4 py-2 text-xs font-semibold rounded-lg bg-teal-600 text-white hover:bg-teal-700 aesthetic:bg-garnet aesthetic:text-eggnog aesthetic:hover:bg-copper aesthetic:hover:text-forest-deep blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold rounded-lg bg-teal-600 text-white hover:bg-teal-700 amethyst:bg-amethyst-bright amethyst:text-white amethyst:hover:bg-amethyst-royal tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream tiramisu:hover:bg-tiramisu-cocoa aurora:bg-aurora-glow aurora:text-aurora-abyss aurora:hover:bg-aurora-lime blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate lavender:bg-lavender-plum lavender:text-white lavender:hover:bg-lavender-royal velvet:bg-velvet-copper velvet:text-velvet-deep velvet:hover:bg-velvet-mustard botanical:bg-botanical-forest botanical:text-white botanical:hover:bg-botanical-evergreen cursor-pointer"
             >
               Create New Note
             </button>
@@ -617,21 +645,21 @@ export const NotesWorkspace: React.FC = () => {
         ) : (
           <>
             {/* Top Document Bar */}
-            <div className="h-12 px-4 border-b border-slate-200 dark:border-slate-800 aesthetic:border-mustard/20 blush:border-blush-rose linen:border-linen-taupe/55 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream flex items-center justify-between gap-3 shrink-0">
+            <div className="h-12 px-4 border-b border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white flex items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
                 <input
                   type="text"
                   aria-label="Note title"
                   value={note.title}
                   onChange={(e) => scheduleNoteSave({ ...note, title: e.target.value })}
-                  className="px-2 py-1 text-sm font-bold bg-transparent border border-transparent hover:border-slate-200 dark:hover:border-slate-700 aesthetic:hover:border-mustard/30 blush:hover:border-blush-rose linen:hover:border-linen-taupe/60 focus:border-teal-600 aesthetic:focus:border-copper blush:focus:border-blush-accent linen:focus:border-linen-ink rounded-md text-slate-900 dark:text-white aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink focus:outline-none min-w-44"
+                  className="px-2 py-1 text-sm font-bold bg-transparent border border-transparent hover:border-slate-200 dark:hover:border-slate-700 amethyst:hover:border-amethyst-soft/30 tiramisu:hover:border-tiramisu-border aurora:hover:border-aurora-jade/50 blush:hover:border-blush-rose linen:hover:border-linen-taupe/60 lavender:hover:border-lavender-petal velvet:hover:border-velvet-mustard/50 botanical:hover:border-botanical-sage focus:border-teal-600 amethyst:focus:border-amethyst-bright tiramisu:focus:border-tiramisu-coffee aurora:focus:border-aurora-glow blush:focus:border-blush-accent linen:focus:border-linen-ink lavender:focus:border-lavender-plum velvet:focus:border-velvet-copper botanical:focus:border-botanical-forest rounded-md text-slate-900 dark:text-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen focus:outline-none min-w-44"
                 />
 
                 {/* Continuous vs Page Mode Switch */}
                 <div
                   role="group"
                   aria-label="Document layout mode"
-                  className="flex items-center gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 aesthetic:bg-forest-deep blush:bg-blush-soft linen:bg-linen-sand/60 border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/55 shrink-0"
+                  className="flex items-center gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone aurora:bg-aurora-abyss blush:bg-blush-soft linen:bg-linen-sand/60 lavender:bg-lavender-mist velvet:bg-velvet-deep botanical:bg-botanical-mist border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage shrink-0"
                 >
                   <button
                     type="button"
@@ -639,8 +667,8 @@ export const NotesWorkspace: React.FC = () => {
                     aria-pressed={note.layoutMode === 'continuous'}
                     className={`px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer ${
                       note.layoutMode === 'continuous'
-                        ? 'bg-white dark:bg-slate-900 aesthetic:bg-copper blush:bg-blush-accent linen:bg-linen-ink text-slate-900 dark:text-white aesthetic:text-forest-deep aesthetic:font-semibold blush:text-white blush:font-semibold linen:text-linen-cream linen:font-semibold shadow-sm'
-                        : 'text-slate-600 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate'
+                        ? 'bg-white dark:bg-slate-900 amethyst:bg-amethyst-bright amethyst:text-white amethyst:font-semibold tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream tiramisu:font-semibold aurora:bg-aurora-glow aurora:text-aurora-abyss aurora:font-semibold blush:bg-blush-accent linen:bg-linen-ink lavender:bg-lavender-plum lavender:text-white lavender:font-semibold velvet:bg-velvet-copper velvet:text-velvet-deep velvet:font-semibold botanical:bg-botanical-forest botanical:text-white botanical:font-semibold text-slate-900 dark:text-white blush:text-white blush:font-semibold linen:text-linen-cream linen:font-semibold shadow-sm'
+                        : 'text-slate-600 dark:text-slate-400 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted'
                     }`}
                   >
                     Continuous
@@ -651,8 +679,8 @@ export const NotesWorkspace: React.FC = () => {
                     aria-pressed={note.layoutMode === 'page'}
                     className={`px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer ${
                       note.layoutMode === 'page'
-                        ? 'bg-white dark:bg-slate-900 aesthetic:bg-copper blush:bg-blush-accent linen:bg-linen-ink text-slate-900 dark:text-white aesthetic:text-forest-deep aesthetic:font-semibold blush:text-white blush:font-semibold linen:text-linen-cream linen:font-semibold shadow-sm'
-                        : 'text-slate-600 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate'
+                        ? 'bg-white dark:bg-slate-900 amethyst:bg-amethyst-bright amethyst:text-white amethyst:font-semibold tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream tiramisu:font-semibold aurora:bg-aurora-glow aurora:text-aurora-abyss aurora:font-semibold blush:bg-blush-accent linen:bg-linen-ink lavender:bg-lavender-plum lavender:text-white lavender:font-semibold velvet:bg-velvet-copper velvet:text-velvet-deep velvet:font-semibold botanical:bg-botanical-forest botanical:text-white botanical:font-semibold text-slate-900 dark:text-white blush:text-white blush:font-semibold linen:text-linen-cream linen:font-semibold shadow-sm'
+                        : 'text-slate-600 dark:text-slate-400 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted'
                     }`}
                   >
                     Page Mode
@@ -664,27 +692,27 @@ export const NotesWorkspace: React.FC = () => {
                     type="button"
                     onClick={() => setShowPageConfig((v) => !v)}
                     aria-label="Page setup"
-                    className="flex items-center gap-1 px-2 py-1 text-xs rounded-md border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
+                    className="flex items-center gap-1 px-2 py-1 text-xs rounded-md border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
                   >
                     <Settings2 className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">Layout Setup</span>
                   </button>
 
                   {showPageConfig && (
-                    <div className="absolute left-0 top-9 z-40 w-72 rounded-xl border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/30 blush:border-blush-rose linen:border-linen-taupe/60 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream p-4 shadow-xl space-y-3 text-xs aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
-                      <div className="flex items-center justify-between font-semibold text-slate-900 dark:text-white aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink">
+                    <div className="absolute left-0 top-9 z-40 w-72 rounded-xl border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/30 tiramisu:border-tiramisu-border aurora:border-aurora-jade/50 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white p-4 shadow-xl space-y-3 text-xs amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen">
+                      <div className="flex items-center justify-between font-semibold text-slate-900 dark:text-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen">
                         <span>Page & Layout Setup</span>
                         <button
                           type="button"
                           onClick={() => setShowPageConfig(false)}
-                          className="cursor-pointer aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate"
+                          className="cursor-pointer amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <label className="space-y-1">
-                          <span className="text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
+                          <span className="text-slate-500 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted">
                             Page Size
                           </span>
                           <select
@@ -698,14 +726,14 @@ export const NotesWorkspace: React.FC = () => {
                                 },
                               })
                             }
-                            className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
+                            className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-slate-50 dark:bg-slate-950 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone/60 aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-sand/45 lavender:bg-lavender-mist/70 velvet:bg-velvet-deep botanical:bg-botanical-mist/60 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen"
                           >
                             <option value="A4">A4</option>
                             <option value="Letter">Letter</option>
                           </select>
                         </label>
                         <label className="space-y-1">
-                          <span className="text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
+                          <span className="text-slate-500 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted">
                             Orientation
                           </span>
                           <select
@@ -719,7 +747,7 @@ export const NotesWorkspace: React.FC = () => {
                                 },
                               })
                             }
-                            className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
+                            className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-slate-50 dark:bg-slate-950 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone/60 aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-sand/45 lavender:bg-lavender-mist/70 velvet:bg-velvet-deep botanical:bg-botanical-mist/60 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen"
                           >
                             <option value="portrait">Portrait</option>
                             <option value="landscape">Landscape</option>
@@ -728,7 +756,7 @@ export const NotesWorkspace: React.FC = () => {
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <label className="space-y-1">
-                          <span className="text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
+                          <span className="text-slate-500 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted">
                             Margins
                           </span>
                           <select
@@ -742,7 +770,7 @@ export const NotesWorkspace: React.FC = () => {
                                 },
                               })
                             }
-                            className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
+                            className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-slate-50 dark:bg-slate-950 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone/60 aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-sand/45 lavender:bg-lavender-mist/70 velvet:bg-velvet-deep botanical:bg-botanical-mist/60 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen"
                           >
                             <option value="narrow">Narrow</option>
                             <option value="normal">Normal</option>
@@ -750,7 +778,7 @@ export const NotesWorkspace: React.FC = () => {
                           </select>
                         </label>
                         <label className="space-y-1">
-                          <span className="text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
+                          <span className="text-slate-500 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted">
                             Continuous Width
                           </span>
                           <select
@@ -764,7 +792,7 @@ export const NotesWorkspace: React.FC = () => {
                                 },
                               })
                             }
-                            className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
+                            className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-slate-50 dark:bg-slate-950 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone/60 aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-sand/45 lavender:bg-lavender-mist/70 velvet:bg-velvet-deep botanical:bg-botanical-mist/60 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen"
                           >
                             <option value="narrow">Narrow</option>
                             <option value="standard">Standard</option>
@@ -795,7 +823,7 @@ export const NotesWorkspace: React.FC = () => {
                             pageConfig: { ...note.pageConfig, headerText: e.target.value },
                           })
                         }
-                        className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
+                        className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-slate-50 dark:bg-slate-950 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone/60 aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-sand/45 lavender:bg-lavender-mist/70 velvet:bg-velvet-deep botanical:bg-botanical-mist/60 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen"
                       />
                       <label className="flex items-center justify-between cursor-pointer">
                         <span>Show Footer & Page Numbers</span>
@@ -814,6 +842,74 @@ export const NotesWorkspace: React.FC = () => {
                           }
                         />
                       </label>
+
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 amethyst:border-amethyst-soft/15 tiramisu:border-tiramisu-border/55 aurora:border-aurora-teal/55 blush:border-blush-warm linen:border-linen-sand lavender:border-lavender-petal/60 velvet:border-velvet-raised botanical:border-botanical-sage/60 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted">
+                            Page & Surface Color
+                          </span>
+                          <input
+                            type="color"
+                            aria-label="Custom page setup background color"
+                            value={
+                              note.pageConfig.backgroundColor &&
+                              note.pageConfig.backgroundColor !== 'auto' &&
+                              /^#[0-9a-fA-F]{6}$/.test(note.pageConfig.backgroundColor)
+                                ? note.pageConfig.backgroundColor
+                                : '#ffffff'
+                            }
+                            onChange={(e) =>
+                              scheduleNoteSave({
+                                ...note,
+                                pageConfig: {
+                                  ...note.pageConfig,
+                                  backgroundColor: e.target.value,
+                                },
+                              })
+                            }
+                            className="w-5 h-5 p-0 rounded border border-slate-300 dark:border-slate-700 cursor-pointer"
+                          />
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {NOTE_PAGE_BG_SWATCHES.map((swatch) => {
+                            const currentBg = note.pageConfig.backgroundColor || 'auto';
+                            const selected = currentBg.toLowerCase() === swatch.hex.toLowerCase();
+                            return (
+                              <button
+                                key={swatch.hex}
+                                type="button"
+                                title={swatch.label}
+                                aria-label={`Page setup color ${swatch.label}`}
+                                onClick={() =>
+                                  scheduleNoteSave({
+                                    ...note,
+                                    pageConfig: {
+                                      ...note.pageConfig,
+                                      backgroundColor: swatch.hex === 'auto' ? undefined : swatch.hex,
+                                    },
+                                  })
+                                }
+                                style={
+                                  swatch.hex === 'auto'
+                                    ? undefined
+                                    : { backgroundColor: swatch.hex }
+                                }
+                                className={`w-6 h-6 rounded-md border flex items-center justify-center text-[9px] font-semibold cursor-pointer ${
+                                  swatch.hex === 'auto'
+                                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                                    : ''
+                                } ${
+                                  selected
+                                    ? 'ring-2 ring-blue-600 border-blue-600 amethyst:ring-amethyst-bright amethyst:border-amethyst-bright tiramisu:ring-tiramisu-coffee tiramisu:border-tiramisu-coffee aurora:ring-aurora-glow aurora:border-aurora-glow blush:ring-blush-accent blush:border-blush-accent linen:ring-linen-ink linen:border-linen-ink lavender:ring-lavender-plum lavender:border-lavender-plum velvet:ring-velvet-copper velvet:border-velvet-copper botanical:ring-botanical-forest botanical:border-botanical-forest'
+                                    : 'border-slate-300 dark:border-slate-700'
+                                }`}
+                              >
+                                {swatch.hex === 'auto' ? 'Auto' : null}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -822,16 +918,16 @@ export const NotesWorkspace: React.FC = () => {
               <div className="flex items-center gap-2 shrink-0">
                 <span
                   data-testid="notes-word-count"
-                  className="text-xs text-slate-500 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate tabular-nums hidden sm:inline"
+                  className="text-xs text-slate-500 dark:text-slate-400 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted tabular-nums hidden sm:inline"
                 >
                   {note.wordCount} words
                 </span>
-                <span className="text-slate-300 dark:text-slate-700 aesthetic:text-mustard/40 blush:text-blush-rose linen:text-linen-taupe hidden sm:inline">
+                <span className="text-slate-300 dark:text-slate-700 amethyst:text-amethyst-soft/40 tiramisu:text-tiramisu-border aurora:text-aurora-jade/50 blush:text-blush-rose linen:text-linen-taupe lavender:text-lavender-petal velvet:text-velvet-raised botanical:text-botanical-sage hidden sm:inline">
                   ·
                 </span>
                 <span
                   data-testid="notes-save-status"
-                  className="text-xs text-slate-500 dark:text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate tabular-nums"
+                  className="text-xs text-slate-500 dark:text-slate-400 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted tabular-nums"
                 >
                   {saveStatus === 'saving'
                     ? 'Saving...'
@@ -845,7 +941,7 @@ export const NotesWorkspace: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void saveCoordinatorRef.current?.flush()}
-                  className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
+                  className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>Save</span>
@@ -855,7 +951,7 @@ export const NotesWorkspace: React.FC = () => {
                   type="button"
                   aria-label="Find and replace"
                   onClick={() => setShowFindBar((v) => !v)}
-                  className="p-1.5 rounded-md border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
+                  className="p-1.5 rounded-md border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
                 >
                   <Search className="w-3.5 h-3.5" />
                 </button>
@@ -864,50 +960,50 @@ export const NotesWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowExportMenu((v) => !v)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-slate-900 text-white dark:bg-teal-600 aesthetic:bg-garnet aesthetic:text-eggnog aesthetic:hover:bg-copper aesthetic:hover:text-forest-deep blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate hover:opacity-90 cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-slate-900 text-white dark:bg-teal-600 amethyst:bg-amethyst-bright amethyst:text-white amethyst:hover:bg-amethyst-royal tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream tiramisu:hover:bg-tiramisu-cocoa aurora:bg-aurora-glow aurora:text-aurora-abyss aurora:hover:bg-aurora-lime blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate lavender:bg-lavender-plum lavender:text-white lavender:hover:bg-lavender-royal velvet:bg-velvet-copper velvet:text-velvet-deep velvet:hover:bg-velvet-mustard botanical:bg-botanical-forest botanical:text-white botanical:hover:bg-botanical-evergreen hover:opacity-90 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Export / Import</span>
                   </button>
 
                   {showExportMenu && (
-                    <div className="absolute right-0 top-9 z-40 w-52 rounded-xl border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/30 blush:border-blush-rose linen:border-linen-taupe/60 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream p-1.5 shadow-xl text-xs aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink space-y-0.5">
+                    <div className="absolute right-0 top-9 z-40 w-52 rounded-xl border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/30 tiramisu:border-tiramisu-border aurora:border-aurora-jade/50 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white p-1.5 shadow-xl text-xs amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen space-y-0.5">
                       <button
                         type="button"
                         onClick={() => void handleExportPdf()}
-                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
+                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
                       >
                         Export as PDF
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleExportDocx()}
-                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
+                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
                       >
                         Export as DOCX (Word)
                       </button>
                       <button
                         type="button"
                         onClick={handleExportMarkdown}
-                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
+                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
                       >
                         Export as Markdown (.md)
                       </button>
                       <button
                         type="button"
                         onClick={handleExportHtml}
-                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand cursor-pointer"
+                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
                       >
                         Export as HTML
                       </button>
-                      <div className="my-1 border-t border-slate-100 dark:border-slate-800 aesthetic:border-mustard/15 blush:border-blush-warm linen:border-linen-sand" />
+                      <div className="my-1 border-t border-slate-100 dark:border-slate-800 amethyst:border-amethyst-soft/15 tiramisu:border-tiramisu-border/55 aurora:border-aurora-teal/55 blush:border-blush-warm linen:border-linen-sand lavender:border-lavender-petal/60 velvet:border-velvet-raised botanical:border-botanical-sage/60" />
                       <button
                         type="button"
                         onClick={() => {
                           setShowExportMenu(false);
                           importInputRef.current?.click();
                         }}
-                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-soft linen:hover:bg-linen-sand flex items-center gap-1.5 cursor-pointer"
+                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam flex items-center gap-1.5 cursor-pointer"
                       >
                         <Upload className="w-3.5 h-3.5" />
                         <span>Import Markdown / HTML</span>
@@ -926,12 +1022,12 @@ export const NotesWorkspace: React.FC = () => {
             </div>
 
             {/* Formatting Ribbon */}
-            <div className="px-4 py-1.5 border-b border-slate-200 dark:border-slate-800 aesthetic:border-mustard/20 blush:border-blush-rose linen:border-linen-taupe/55 bg-slate-50 dark:bg-slate-900/60 aesthetic:bg-forest blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink flex flex-wrap items-center gap-0.5 shrink-0">
+            <div className="px-4 py-1.5 border-b border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-slate-50 dark:bg-slate-900/60 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-mascarpone/70 aurora:bg-aurora-fjord blush:bg-blush-mist linen:bg-linen-sand/45 lavender:bg-lavender-mist/70 velvet:bg-velvet-forest botanical:bg-botanical-mist/60 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen flex flex-wrap items-center gap-0.5 shrink-0">
               <button
                 type="button"
                 aria-label="Undo text"
                 onClick={() => editor.chain().focus().undo().run()}
-                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand cursor-pointer"
+                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
               >
                 <Undo2 className="w-3.5 h-3.5" />
               </button>
@@ -939,12 +1035,12 @@ export const NotesWorkspace: React.FC = () => {
                 type="button"
                 aria-label="Redo text"
                 onClick={() => editor.chain().focus().redo().run()}
-                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand cursor-pointer"
+                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
               >
                 <Redo2 className="w-3.5 h-3.5" />
               </button>
 
-              <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 aesthetic:bg-mustard/25 blush:bg-blush-rose linen:bg-linen-taupe/50 mx-1" />
+              <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 amethyst:bg-amethyst-soft/25 tiramisu:bg-tiramisu-border aurora:bg-aurora-teal blush:bg-blush-rose linen:bg-linen-taupe/50 lavender:bg-lavender-petal velvet:bg-velvet-raised botanical:bg-botanical-sage mx-1" />
 
               {/* Headings */}
               <button
@@ -953,8 +1049,8 @@ export const NotesWorkspace: React.FC = () => {
                 onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
                 className={`p-1.5 rounded cursor-pointer ${
                   editor.isActive('heading', { level: 1 })
-                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream'
-                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand'
+                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
+                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
               >
                 <Heading1 className="w-3.5 h-3.5" />
@@ -965,8 +1061,8 @@ export const NotesWorkspace: React.FC = () => {
                 onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
                 className={`p-1.5 rounded cursor-pointer ${
                   editor.isActive('heading', { level: 2 })
-                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream'
-                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand'
+                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
+                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
               >
                 <Heading2 className="w-3.5 h-3.5" />
@@ -977,14 +1073,14 @@ export const NotesWorkspace: React.FC = () => {
                 onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
                 className={`p-1.5 rounded cursor-pointer ${
                   editor.isActive('heading', { level: 3 })
-                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream'
-                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand'
+                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
+                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
               >
                 <Heading3 className="w-3.5 h-3.5" />
               </button>
 
-              <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 aesthetic:bg-mustard/25 blush:bg-blush-rose linen:bg-linen-taupe/50 mx-1" />
+              <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 amethyst:bg-amethyst-soft/25 tiramisu:bg-tiramisu-border aurora:bg-aurora-teal blush:bg-blush-rose linen:bg-linen-taupe/50 lavender:bg-lavender-petal velvet:bg-velvet-raised botanical:bg-botanical-sage mx-1" />
 
               {/* Character marks */}
               <button
@@ -993,8 +1089,8 @@ export const NotesWorkspace: React.FC = () => {
                 onClick={() => editor.chain().focus().toggleBold().run()}
                 className={`p-1.5 rounded cursor-pointer ${
                   editor.isActive('bold')
-                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream'
-                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand'
+                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
+                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
               >
                 <Bold className="w-3.5 h-3.5" />
@@ -1005,8 +1101,8 @@ export const NotesWorkspace: React.FC = () => {
                 onClick={() => editor.chain().focus().toggleItalic().run()}
                 className={`p-1.5 rounded cursor-pointer ${
                   editor.isActive('italic')
-                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream'
-                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand'
+                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
+                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
               >
                 <Italic className="w-3.5 h-3.5" />
@@ -1017,8 +1113,8 @@ export const NotesWorkspace: React.FC = () => {
                 onClick={() => editor.chain().focus().toggleUnderline().run()}
                 className={`p-1.5 rounded cursor-pointer ${
                   editor.isActive('underline')
-                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream'
-                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand'
+                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
+                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
               >
                 <UnderlineIcon className="w-3.5 h-3.5" />
@@ -1029,8 +1125,8 @@ export const NotesWorkspace: React.FC = () => {
                 onClick={() => editor.chain().focus().toggleStrike().run()}
                 className={`p-1.5 rounded cursor-pointer ${
                   editor.isActive('strike')
-                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream'
-                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand'
+                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
+                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
               >
                 <Strikethrough className="w-3.5 h-3.5" />
@@ -1041,8 +1137,8 @@ export const NotesWorkspace: React.FC = () => {
                 onClick={() => editor.chain().focus().toggleSuperscript().run()}
                 className={`p-1.5 rounded cursor-pointer ${
                   editor.isActive('superscript')
-                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream'
-                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand'
+                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
+                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
               >
                 <SupIcon className="w-3.5 h-3.5" />
@@ -1053,24 +1149,70 @@ export const NotesWorkspace: React.FC = () => {
                 onClick={() => editor.chain().focus().toggleSubscript().run()}
                 className={`p-1.5 rounded cursor-pointer ${
                   editor.isActive('subscript')
-                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream'
-                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand'
+                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
+                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
               >
                 <SubIcon className="w-3.5 h-3.5" />
               </button>
-              <button
-                type="button"
-                aria-label="Highlight"
-                onClick={() => editor.chain().focus().toggleHighlight({ color: '#fef08a' }).run()}
-                className={`p-1.5 rounded cursor-pointer ${
-                  editor.isActive('highlight')
-                    ? 'bg-yellow-200 text-slate-900 aesthetic:bg-mustard aesthetic:text-forest-deep blush:bg-blush-warm blush:text-blush-ink linen:bg-linen-taupe linen:text-linen-ink'
-                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand'
-                }`}
-              >
-                <Highlighter className="w-3.5 h-3.5" />
-              </button>
+
+              {/* Highlight toggle + swatches */}
+              <div className="relative flex items-center">
+                <button
+                  type="button"
+                  aria-label="Highlight"
+                  onClick={() => editor.chain().focus().toggleHighlight({ color: '#fef08a' }).run()}
+                  className={`p-1.5 rounded-l cursor-pointer ${
+                    editor.isActive('highlight')
+                      ? 'bg-yellow-200 text-slate-900 amethyst:bg-amethyst-soft amethyst:text-amethyst-void tiramisu:bg-tiramisu-gold tiramisu:text-tiramisu-cocoa aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-warm blush:text-blush-ink linen:bg-linen-taupe linen:text-linen-ink lavender:bg-lavender-petal lavender:text-lavender-ink velvet:bg-velvet-mustard velvet:text-velvet-deep botanical:bg-botanical-seafoam botanical:text-botanical-evergreen'
+                      : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
+                  }`}
+                >
+                  <Highlighter className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Highlight color swatches"
+                  title="Choose highlight color"
+                  onClick={() => setShowColorMenu((m) => (m === 'highlight' ? null : 'highlight'))}
+                  className="px-1 py-1.5 text-[10px] rounded-r hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
+                >
+                  ▾
+                </button>
+                {showColorMenu === 'highlight' && (
+                  <div className="absolute left-0 top-8 z-40 w-52 rounded-xl border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/30 tiramisu:border-tiramisu-border aurora:border-aurora-jade/50 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white p-3 shadow-xl space-y-2 text-xs">
+                    <div className="flex items-center justify-between font-semibold">
+                      <span>Highlight Color</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          editor.chain().focus().unsetHighlight().run();
+                          setShowColorMenu(null);
+                        }}
+                        className="text-[11px] underline cursor-pointer opacity-80 hover:opacity-100"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {NOTE_HIGHLIGHT_SWATCHES.map((swatch) => (
+                        <button
+                          key={swatch.hex}
+                          type="button"
+                          title={swatch.label}
+                          aria-label={`Highlight ${swatch.label}`}
+                          onClick={() => {
+                            editor.chain().focus().setHighlight({ color: swatch.hex }).run();
+                            setShowColorMenu(null);
+                          }}
+                          style={{ backgroundColor: swatch.hex }}
+                          className="w-6 h-6 rounded-md border border-slate-300 dark:border-slate-600 cursor-pointer"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <select
                 aria-label="Font family"
@@ -1080,7 +1222,7 @@ export const NotesWorkspace: React.FC = () => {
                   if (val) editor.chain().focus().setFontFamily(val).run();
                   else editor.chain().focus().unsetFontFamily().run();
                 }}
-                className="px-1.5 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-white dark:bg-slate-900 aesthetic:bg-forest-deep blush:bg-white linen:bg-linen-cream aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink ml-1 max-w-36"
+                className="px-1.5 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-cream aurora:bg-aurora-abyss blush:bg-white linen:bg-linen-cream lavender:bg-white velvet:bg-velvet-deep botanical:bg-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen ml-1 max-w-36"
               >
                 <option value="">Font (Default)</option>
                 {WORKSPACE_FONTS.map((font) => (
@@ -1098,7 +1240,7 @@ export const NotesWorkspace: React.FC = () => {
                   if (val) editor.chain().focus().setFontSize(val).run();
                   else editor.chain().focus().unsetFontSize().run();
                 }}
-                className="px-1.5 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-white dark:bg-slate-900 aesthetic:bg-forest-deep blush:bg-white linen:bg-linen-cream aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink ml-1"
+                className="px-1.5 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-cream aurora:bg-aurora-abyss blush:bg-white linen:bg-linen-cream lavender:bg-white velvet:bg-velvet-deep botanical:bg-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen ml-1"
               >
                 <option value="">Size</option>
                 <option value="13px">13</option>
@@ -1107,22 +1249,67 @@ export const NotesWorkspace: React.FC = () => {
                 <option value="22px">22</option>
               </select>
 
-              <input
-                type="color"
-                aria-label="Text color"
-                defaultValue="#0f172a"
-                onChange={(e) => editor.chain().focus().setColor(e.target.value).run()}
-                className="w-6 h-6 p-0.5 rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-white aesthetic:bg-forest-deep blush:bg-white linen:bg-linen-cream shrink-0 cursor-pointer"
-              />
+              {/* Text Color Picker + Curated Swatches */}
+              <div className="relative flex items-center gap-0.5 ml-0.5">
+                <input
+                  type="color"
+                  aria-label="Text color"
+                  defaultValue="#0f172a"
+                  onChange={(e) => editor.chain().focus().setColor(e.target.value).run()}
+                  className="w-6 h-6 p-0.5 rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white amethyst:bg-amethyst-void tiramisu:bg-tiramisu-cream aurora:bg-aurora-abyss blush:bg-white linen:bg-linen-cream lavender:bg-white velvet:bg-velvet-deep botanical:bg-white shrink-0 cursor-pointer"
+                />
+                <button
+                  type="button"
+                  aria-label="Text color swatches"
+                  title="Choose text color swatch"
+                  onClick={() => setShowColorMenu((m) => (m === 'text' ? null : 'text'))}
+                  className="px-1 py-1.5 text-[10px] rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
+                >
+                  ▾
+                </button>
+                {showColorMenu === 'text' && (
+                  <div className="absolute left-0 top-8 z-40 w-56 rounded-xl border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/30 tiramisu:border-tiramisu-border aurora:border-aurora-jade/50 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white p-3 shadow-xl space-y-2 text-xs">
+                    <div className="flex items-center justify-between font-semibold">
+                      <span>Text Color</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          editor.chain().focus().unsetColor().run();
+                          setShowColorMenu(null);
+                        }}
+                        className="text-[11px] underline cursor-pointer opacity-80 hover:opacity-100"
+                      >
+                        Default
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {NOTE_TEXT_COLOR_SWATCHES.map((swatch) => (
+                        <button
+                          key={swatch.hex}
+                          type="button"
+                          title={swatch.label}
+                          aria-label={`Text color ${swatch.label}`}
+                          onClick={() => {
+                            editor.chain().focus().setColor(swatch.hex).run();
+                            setShowColorMenu(null);
+                          }}
+                          style={{ backgroundColor: swatch.hex }}
+                          className="w-6 h-6 rounded-md border border-slate-300 dark:border-slate-600 cursor-pointer"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
 
-              <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 aesthetic:bg-mustard/25 blush:bg-blush-rose linen:bg-linen-taupe/50 mx-1" />
+              <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 amethyst:bg-amethyst-soft/25 tiramisu:bg-tiramisu-border aurora:bg-aurora-teal blush:bg-blush-rose linen:bg-linen-taupe/50 lavender:bg-lavender-petal velvet:bg-velvet-raised botanical:bg-botanical-sage mx-1" />
 
               {/* Alignment */}
               <button
                 type="button"
                 aria-label="Align left"
                 onClick={() => editor.chain().focus().setTextAlign('left').run()}
-                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand cursor-pointer"
+                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
               >
                 <AlignLeft className="w-3.5 h-3.5" />
               </button>
@@ -1130,7 +1317,7 @@ export const NotesWorkspace: React.FC = () => {
                 type="button"
                 aria-label="Align center"
                 onClick={() => editor.chain().focus().setTextAlign('center').run()}
-                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand cursor-pointer"
+                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
               >
                 <AlignCenter className="w-3.5 h-3.5" />
               </button>
@@ -1138,7 +1325,7 @@ export const NotesWorkspace: React.FC = () => {
                 type="button"
                 aria-label="Align right"
                 onClick={() => editor.chain().focus().setTextAlign('right').run()}
-                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand cursor-pointer"
+                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
               >
                 <AlignRight className="w-3.5 h-3.5" />
               </button>
@@ -1146,7 +1333,7 @@ export const NotesWorkspace: React.FC = () => {
                 type="button"
                 aria-label="Justify"
                 onClick={() => editor.chain().focus().setTextAlign('justify').run()}
-                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand cursor-pointer"
+                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
               >
                 <AlignJustify className="w-3.5 h-3.5" />
               </button>
@@ -1155,14 +1342,14 @@ export const NotesWorkspace: React.FC = () => {
                 aria-label="Line spacing"
                 value={lineSpacing}
                 onChange={(e) => setLineSpacing(Number(e.target.value))}
-                className="px-1.5 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-white dark:bg-slate-900 aesthetic:bg-forest-deep blush:bg-white linen:bg-linen-cream aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
+                className="px-1.5 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-cream aurora:bg-aurora-abyss blush:bg-white linen:bg-linen-cream lavender:bg-white velvet:bg-velvet-deep botanical:bg-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen"
               >
                 <option value={1.25}>1.25×</option>
                 <option value={1.6}>1.6×</option>
                 <option value={2}>2.0×</option>
               </select>
 
-              <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 aesthetic:bg-mustard/25 blush:bg-blush-rose linen:bg-linen-taupe/50 mx-1" />
+              <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 amethyst:bg-amethyst-soft/25 tiramisu:bg-tiramisu-border aurora:bg-aurora-teal blush:bg-blush-rose linen:bg-linen-taupe/50 lavender:bg-lavender-petal velvet:bg-velvet-raised botanical:bg-botanical-sage mx-1" />
 
               {/* Lists & Blocks */}
               <button
@@ -1171,8 +1358,8 @@ export const NotesWorkspace: React.FC = () => {
                 onClick={() => editor.chain().focus().toggleBulletList().run()}
                 className={`p-1.5 rounded cursor-pointer ${
                   editor.isActive('bulletList')
-                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream'
-                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand'
+                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
+                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
               >
                 <List className="w-3.5 h-3.5" />
@@ -1183,8 +1370,8 @@ export const NotesWorkspace: React.FC = () => {
                 onClick={() => editor.chain().focus().toggleOrderedList().run()}
                 className={`p-1.5 rounded cursor-pointer ${
                   editor.isActive('orderedList')
-                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream'
-                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand'
+                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
+                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
               >
                 <ListOrdered className="w-3.5 h-3.5" />
@@ -1195,8 +1382,8 @@ export const NotesWorkspace: React.FC = () => {
                 onClick={() => editor.chain().focus().toggleTaskList().run()}
                 className={`p-1.5 rounded cursor-pointer ${
                   editor.isActive('taskList')
-                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream'
-                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand'
+                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
+                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
               >
                 <CheckSquare className="w-3.5 h-3.5" />
@@ -1205,7 +1392,7 @@ export const NotesWorkspace: React.FC = () => {
                 type="button"
                 aria-label="Blockquote"
                 onClick={() => editor.chain().focus().toggleBlockquote().run()}
-                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand cursor-pointer"
+                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
               >
                 <Quote className="w-3.5 h-3.5" />
               </button>
@@ -1213,19 +1400,19 @@ export const NotesWorkspace: React.FC = () => {
                 type="button"
                 aria-label="Code block"
                 onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand cursor-pointer"
+                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
               >
                 <Code className="w-3.5 h-3.5" />
               </button>
 
-              <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 aesthetic:bg-mustard/25 blush:bg-blush-rose linen:bg-linen-taupe/50 mx-1" />
+              <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 amethyst:bg-amethyst-soft/25 tiramisu:bg-tiramisu-border aurora:bg-aurora-teal blush:bg-blush-rose linen:bg-linen-taupe/50 lavender:bg-lavender-petal velvet:bg-velvet-raised botanical:bg-botanical-sage mx-1" />
 
-              {/* Insertions: Link, Table, Image, Page Break, Embedded Drawing */}
+              {/* Insertions: Link, Table, Image, Page Color, Page Break, Embedded Drawing */}
               <button
                 type="button"
                 aria-label="Insert link"
                 onClick={() => setLinkPromptOpen((v) => !v)}
-                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand cursor-pointer"
+                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
               >
                 <Link2 className="w-3.5 h-3.5" />
               </button>
@@ -1236,13 +1423,13 @@ export const NotesWorkspace: React.FC = () => {
                 onClick={() =>
                   editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
                 }
-                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand cursor-pointer"
+                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
               >
                 <TableIcon className="w-3.5 h-3.5" />
               </button>
 
               {editor.isActive('table') && (
-                <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 aesthetic:bg-forest-raised blush:bg-blush-soft linen:bg-linen-sand text-[11px]">
+                <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 amethyst:bg-amethyst-raised tiramisu:bg-tiramisu-mascarpone aurora:bg-aurora-pine blush:bg-blush-soft linen:bg-linen-sand lavender:bg-lavender-soft velvet:bg-velvet-raised botanical:bg-botanical-seafoam text-[11px]">
                   <button
                     type="button"
                     onClick={() => editor.chain().focus().addRowAfter().run()}
@@ -1260,7 +1447,7 @@ export const NotesWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => editor.chain().focus().deleteTable().run()}
-                    className="px-1.5 py-0.5 text-red-600 aesthetic:text-copper blush:text-blush-accent-hover linen:text-linen-ink hover:underline cursor-pointer"
+                    className="px-1.5 py-0.5 text-red-600 amethyst:text-amethyst-soft tiramisu:text-tiramisu-coffee aurora:text-aurora-glow blush:text-blush-accent-hover linen:text-linen-ink lavender:text-lavender-plum velvet:text-velvet-copper botanical:text-botanical-forest hover:underline cursor-pointer"
                   >
                     Del Table
                   </button>
@@ -1278,16 +1465,105 @@ export const NotesWorkspace: React.FC = () => {
                 type="button"
                 aria-label="Insert image"
                 onClick={() => imageInputRef.current?.click()}
-                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand cursor-pointer"
+                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
               >
                 <ImageIcon className="w-3.5 h-3.5" />
               </button>
+
+              {/* Note Page Color Dropdown */}
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-label="Note page color"
+                  title="Page & note surface color"
+                  onClick={() => setShowColorMenu((m) => (m === 'page' ? null : 'page'))}
+                  className="flex items-center gap-1 px-2 py-1 text-xs rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Palette className="w-3.5 h-3.5" />
+                  <span>Page Color</span>
+                  {note.pageConfig.backgroundColor && note.pageConfig.backgroundColor !== 'auto' && (
+                    <span
+                      style={{ backgroundColor: note.pageConfig.backgroundColor }}
+                      className="w-3 h-3 rounded-full border border-slate-400 shrink-0"
+                    />
+                  )}
+                </button>
+
+                {showColorMenu === 'page' && (
+                  <div className="absolute left-0 top-8 z-40 w-64 rounded-xl border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/30 tiramisu:border-tiramisu-border aurora:border-aurora-jade/50 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white p-3 shadow-xl space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between font-semibold">
+                      <span>Note Surface Color</span>
+                      <input
+                        type="color"
+                        aria-label="Custom note page background color"
+                        value={
+                          note.pageConfig.backgroundColor &&
+                          note.pageConfig.backgroundColor !== 'auto' &&
+                          /^#[0-9a-fA-F]{6}$/.test(note.pageConfig.backgroundColor)
+                            ? note.pageConfig.backgroundColor
+                            : '#ffffff'
+                        }
+                        onChange={(e) =>
+                          scheduleNoteSave({
+                            ...note,
+                            pageConfig: {
+                              ...note.pageConfig,
+                              backgroundColor: e.target.value,
+                            },
+                          })
+                        }
+                        className="w-5 h-5 p-0 rounded border border-slate-300 dark:border-slate-700 cursor-pointer"
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {NOTE_PAGE_BG_SWATCHES.map((swatch) => {
+                        const currentBg = note.pageConfig.backgroundColor || 'auto';
+                        const selected = currentBg.toLowerCase() === swatch.hex.toLowerCase();
+                        return (
+                          <button
+                            key={swatch.hex}
+                            type="button"
+                            title={swatch.label}
+                            aria-label={`Page color ${swatch.label}`}
+                            onClick={() => {
+                              scheduleNoteSave({
+                                ...note,
+                                pageConfig: {
+                                  ...note.pageConfig,
+                                  backgroundColor: swatch.hex === 'auto' ? undefined : swatch.hex,
+                                },
+                              });
+                              setShowColorMenu(null);
+                            }}
+                            style={
+                              swatch.hex === 'auto'
+                                ? undefined
+                                : { backgroundColor: swatch.hex }
+                            }
+                            className={`w-6 h-6 rounded-md border flex items-center justify-center text-[9px] font-semibold cursor-pointer ${
+                              swatch.hex === 'auto'
+                                ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                                : ''
+                            } ${
+                              selected
+                                ? 'ring-2 ring-blue-600 border-blue-600 amethyst:ring-amethyst-bright amethyst:border-amethyst-bright tiramisu:ring-tiramisu-coffee tiramisu:border-tiramisu-coffee aurora:ring-aurora-glow aurora:border-aurora-glow blush:ring-blush-accent blush:border-blush-accent linen:ring-linen-ink linen:border-linen-ink lavender:ring-lavender-plum lavender:border-lavender-plum velvet:ring-velvet-copper velvet:border-velvet-copper botanical:ring-botanical-forest botanical:border-botanical-forest'
+                                : 'border-slate-300 dark:border-slate-600'
+                            }`}
+                          >
+                            {swatch.hex === 'auto' ? 'Auto' : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"
                 aria-label="Insert page break"
                 onClick={() => editor.chain().focus().insertPageBreak().run()}
-                className="flex items-center gap-1 px-2 py-1 text-xs rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand whitespace-nowrap shrink-0 cursor-pointer"
+                className="flex items-center gap-1 px-2 py-1 text-xs rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <SeparatorHorizontal className="w-3.5 h-3.5" />
                 <span>Page Break</span>
@@ -1296,7 +1572,7 @@ export const NotesWorkspace: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void handleInsertNewDrawing()}
-                className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md bg-blue-600 text-white hover:bg-blue-700 aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:hover:bg-mustard blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate ml-auto whitespace-nowrap shrink-0 cursor-pointer"
+                className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md bg-blue-600 text-white hover:bg-blue-700 amethyst:bg-amethyst-bright amethyst:text-white amethyst:hover:bg-amethyst-royal tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream tiramisu:hover:bg-tiramisu-cocoa aurora:bg-aurora-glow aurora:text-aurora-abyss aurora:hover:bg-aurora-lime blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate lavender:bg-lavender-plum lavender:text-white lavender:hover:bg-lavender-royal velvet:bg-velvet-copper velvet:text-velvet-deep velvet:hover:bg-velvet-mustard botanical:bg-botanical-forest botanical:text-white botanical:hover:bg-botanical-evergreen ml-auto whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <PenTool className="w-3.5 h-3.5" />
                 <span>Insert Drawing</span>
@@ -1305,14 +1581,14 @@ export const NotesWorkspace: React.FC = () => {
 
             {/* Inline Link Bar */}
             {linkPromptOpen && (
-              <div className="px-4 py-2 border-b border-slate-200 dark:border-slate-800 aesthetic:border-mustard/20 blush:border-blush-rose linen:border-linen-taupe/55 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream flex items-center gap-2 text-xs">
+              <div className="px-4 py-2 border-b border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white flex items-center gap-2 text-xs">
                 <input
                   type="url"
                   aria-label="Link URL"
                   value={linkUrlInput}
                   onChange={(e) => setLinkUrlInput(e.target.value)}
                   placeholder="https://example.com"
-                  className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink w-72"
+                  className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-slate-50 dark:bg-slate-950 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone/60 aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-sand/45 lavender:bg-lavender-mist/70 velvet:bg-velvet-deep botanical:bg-botanical-mist/60 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen w-72"
                 />
                 <button
                   type="button"
@@ -1322,7 +1598,7 @@ export const NotesWorkspace: React.FC = () => {
                     }
                     setLinkPromptOpen(false);
                   }}
-                  className="px-2.5 py-1 rounded bg-blue-600 text-white aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream font-medium cursor-pointer"
+                  className="px-2.5 py-1 rounded bg-blue-600 text-white amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white font-medium cursor-pointer"
                 >
                   Apply Link
                 </button>
@@ -1332,7 +1608,7 @@ export const NotesWorkspace: React.FC = () => {
                     editor.chain().focus().unsetLink().run();
                     setLinkPromptOpen(false);
                   }}
-                  className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink cursor-pointer"
+                  className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen cursor-pointer"
                 >
                   Remove
                 </button>
@@ -1341,14 +1617,14 @@ export const NotesWorkspace: React.FC = () => {
 
             {/* Find and Replace Bar */}
             {showFindBar && (
-              <div className="px-4 py-2 border-b border-slate-200 dark:border-slate-800 aesthetic:border-mustard/20 blush:border-blush-rose linen:border-linen-taupe/55 bg-white dark:bg-slate-900 aesthetic:bg-forest blush:bg-white linen:bg-linen-cream flex flex-wrap items-center gap-2 text-xs">
+              <div className="px-4 py-2 border-b border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white flex flex-wrap items-center gap-2 text-xs">
                 <input
                   type="text"
                   aria-label="Find text"
                   value={findQuery}
                   onChange={(e) => setFindQuery(e.target.value)}
                   placeholder="Find..."
-                  className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink w-44"
+                  className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-slate-50 dark:bg-slate-950 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone/60 aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-sand/45 lavender:bg-lavender-mist/70 velvet:bg-velvet-deep botanical:bg-botanical-mist/60 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen w-44"
                 />
                 <input
                   type="text"
@@ -1356,12 +1632,12 @@ export const NotesWorkspace: React.FC = () => {
                   value={replaceText}
                   onChange={(e) => setReplaceText(e.target.value)}
                   placeholder="Replace with..."
-                  className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink w-44"
+                  className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-slate-50 dark:bg-slate-950 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone/60 aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-sand/45 lavender:bg-lavender-mist/70 velvet:bg-velvet-deep botanical:bg-botanical-mist/60 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen w-44"
                 />
                 <button
                   type="button"
                   onClick={handleReplaceAll}
-                  className="px-3 py-1 rounded bg-slate-900 text-white dark:bg-blue-600 aesthetic:bg-copper aesthetic:text-forest-deep blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream font-medium cursor-pointer"
+                  className="px-3 py-1 rounded bg-slate-900 text-white dark:bg-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white font-medium cursor-pointer"
                 >
                   Replace All
                 </button>
@@ -1369,7 +1645,7 @@ export const NotesWorkspace: React.FC = () => {
                   type="button"
                   onClick={() => setShowFindBar(false)}
                   aria-label="Close find and replace"
-                  className="p-1 text-slate-400 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate hover:text-slate-700 aesthetic:hover:text-eggnog blush:hover:text-blush-ink linen:hover:text-linen-ink cursor-pointer ml-auto"
+                  className="p-1 text-slate-400 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted hover:text-slate-700 amethyst:hover:text-amethyst-ink tiramisu:hover:text-tiramisu-cocoa aurora:hover:text-aurora-ink blush:hover:text-blush-ink linen:hover:text-linen-ink lavender:hover:text-lavender-ink velvet:hover:text-velvet-eggnog botanical:hover:text-botanical-evergreen cursor-pointer ml-auto"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1377,16 +1653,47 @@ export const NotesWorkspace: React.FC = () => {
             )}
 
             {/* Shared Document Editor Surface */}
-            <DrawingBridgeContext.Provider value={drawingBridgeValue}>
-              <PageLayoutShell
-                layoutMode={note.layoutMode}
-                pageConfig={note.pageConfig}
-                lineSpacing={lineSpacing}
-                onEmptySurfaceDoubleTap={handleEmptySurfaceDoubleTap}
-              >
-                <EditorContent editor={editor} />
-              </PageLayoutShell>
-            </DrawingBridgeContext.Provider>
+            <div className="flex-1 flex flex-col relative overflow-hidden">
+              <DrawingBridgeContext.Provider value={drawingBridgeValue}>
+                <PageLayoutShell
+                  layoutMode={note.layoutMode}
+                  pageConfig={note.pageConfig}
+                  lineSpacing={lineSpacing}
+                  zoom={pageZoom}
+                  onZoomChange={(z) => setPageZoom(clampNoteZoom(z))}
+                  onEmptySurfaceDoubleTap={handleEmptySurfaceDoubleTap}
+                >
+                  <EditorContent editor={editor} />
+                </PageLayoutShell>
+              </DrawingBridgeContext.Provider>
+
+              <div className="absolute bottom-4 right-4 flex items-center gap-1 p-1 rounded-lg border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white/95 dark:bg-slate-900/95 amethyst:bg-amethyst-surface/95 tiramisu:bg-tiramisu-cream/95 aurora:bg-aurora-fjord/95 blush:bg-white/95 linen:bg-linen-cream/95 lavender:bg-lavender-surface/95 velvet:bg-velvet-forest/95 botanical:bg-white/95 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen shadow-sm z-10">
+                <button
+                  type="button"
+                  aria-label="Zoom out note"
+                  onClick={() => setPageZoom((z) => clampNoteZoom(z * 0.8))}
+                  className="px-2 py-1 text-xs font-mono hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam rounded cursor-pointer"
+                >
+                  -
+                </button>
+                <button
+                  type="button"
+                  aria-label="Reset note zoom to 100%"
+                  onClick={() => setPageZoom(1)}
+                  className="px-2 py-1 text-xs font-mono tabular-nums hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam rounded cursor-pointer"
+                >
+                  {Math.round(pageZoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  aria-label="Zoom in note"
+                  onClick={() => setPageZoom((z) => clampNoteZoom(z * 1.25))}
+                  className="px-2 py-1 text-xs font-mono hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam rounded cursor-pointer"
+                >
+                  +
+                </button>
+              </div>
+            </div>
           </>
         )}
       </div>

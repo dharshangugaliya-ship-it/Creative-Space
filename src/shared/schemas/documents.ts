@@ -33,7 +33,6 @@ const BaseObjectFields = {
   zIndex: z.number().int(),
   locked: z.boolean(),
   groupId: z.string().max(128).optional(),
-  frameId: z.string().max(128).optional(),
   style: ObjectStyleSchema,
 };
 
@@ -70,12 +69,6 @@ export const StickyObjectSchema = z.object({
   stickyColor: z.string().min(1).max(64),
 });
 
-export const FrameObjectSchema = z.object({
-  ...BaseObjectFields,
-  type: z.literal('frame'),
-  title: z.string().max(256),
-});
-
 export const ImageObjectSchema = z.object({
   ...BaseObjectFields,
   type: z.literal('image'),
@@ -90,7 +83,6 @@ export const WhiteboardObjectSchema = z.discriminatedUnion('type', [
   ConnectorObjectSchema,
   TextObjectSchema,
   StickyObjectSchema,
-  FrameObjectSchema,
   ImageObjectSchema,
 ]);
 
@@ -137,6 +129,7 @@ export const NotePageConfigSchema = z.object({
   footerText: z.string().max(256),
   showPageNumbers: z.boolean(),
   continuousWidth: z.enum(['narrow', 'standard', 'wide']),
+  backgroundColor: z.string().max(64).optional(),
 });
 
 export const TiptapNodeSchema: z.ZodType<TiptapJSONNode> = z.lazy(() =>
@@ -173,7 +166,19 @@ export const NoteDocumentSchema = z.object({
 });
 
 export const AppSettingsSchema = z.object({
-  theme: z.enum(['light', 'dark', 'system', 'aesthetic', 'blush', 'linen']),
+  theme: z.enum([
+    'light',
+    'dark',
+    'system',
+    'amethyst',
+    'tiramisu',
+    'aurora',
+    'blush',
+    'linen',
+    'lavender',
+    'velvet',
+    'botanical',
+  ]),
   autosaveDebounceMs: z.number().int().min(200).max(10000),
   autosaveMaxIntervalMs: z.number().int().min(1000).max(30000),
   defaultGridType: z.enum(['dots', 'lines', 'none']),

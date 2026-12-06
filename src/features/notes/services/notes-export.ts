@@ -14,6 +14,7 @@ import {
 import DOMPurify from 'dompurify';
 import { jsPDF } from 'jspdf';
 import { marked } from 'marked';
+import { isDarkHexColor } from '../../../shared/constants/colors';
 import { findWorkspaceFont } from '../../../shared/constants/fonts';
 import type {
   EmbeddedDrawingDocument,
@@ -240,10 +241,30 @@ export async function exportNoteToPdf(
   const maxW = pageW - margin * 2;
   let y = margin + (note.pageConfig.showHeader ? 20 : 0);
 
+  const rawBg = note.pageConfig.backgroundColor;
+  const validBgHex =
+    rawBg && rawBg !== 'auto' && /^#[0-9a-fA-F]{6}$/.test(rawBg.trim()) ? rawBg.trim() : null;
+  const bgRgb = validBgHex
+    ? ([
+        parseInt(validBgHex.slice(1, 3), 16),
+        parseInt(validBgHex.slice(3, 5), 16),
+        parseInt(validBgHex.slice(5, 7), 16),
+      ] as const)
+    : null;
+  const darkBg = validBgHex ? isDarkHexColor(validBgHex) : false;
+
+  const paintPageBackground = () => {
+    if (!bgRgb) return;
+    pdf.setFillColor(bgRgb[0], bgRgb[1], bgRgb[2]);
+    pdf.rect(0, 0, pageW, pageH, 'F');
+  };
+
   const drawHeaderFooter = (pageNumber: number) => {
+    paintPageBackground();
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(9);
-    pdf.setTextColor(120, 130, 145);
+    if (darkBg) pdf.setTextColor(215, 222, 232);
+    else pdf.setTextColor(120, 130, 145);
     if (note.pageConfig.showHeader && note.pageConfig.headerText) {
       pdf.text(note.pageConfig.headerText, margin, 26);
     }
@@ -281,7 +302,8 @@ export async function exportNoteToPdf(
       const size = level === 1 ? 20 : level === 2 ? 15 : 13;
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(size);
-      pdf.setTextColor(15, 23, 42);
+      if (darkBg) pdf.setTextColor(250, 247, 242);
+      else pdf.setTextColor(15, 23, 42);
       const lines = pdf.splitTextToSize(collectPlainText(node), maxW) as string[];
       ensureSpace(lines.length * (size * 1.35) + 10);
       pdf.text(lines, margin, y);
@@ -294,7 +316,8 @@ export async function exportNoteToPdf(
       }
       pdf.setFont('helvetica', node.type === 'blockquote' ? 'italic' : 'normal');
       pdf.setFontSize(11);
-      pdf.setTextColor(30, 41, 59);
+      if (darkBg) pdf.setTextColor(242, 238, 230);
+      else pdf.setTextColor(30, 41, 59);
       const lines = pdf.splitTextToSize(txt, maxW) as string[];
       ensureSpace(lines.length * 16 + 6);
       pdf.text(lines, node.type === 'blockquote' ? margin + 16 : margin, y);
@@ -302,7 +325,8 @@ export async function exportNoteToPdf(
     } else if (node.type === 'bulletList' || node.type === 'orderedList' || node.type === 'taskList') {
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(11);
-      pdf.setTextColor(30, 41, 59);
+      if (darkBg) pdf.setTextColor(242, 238, 230);
+      else pdf.setTextColor(30, 41, 59);
       (node.content || []).forEach((item, idx) => {
         const prefix =
           node.type === 'orderedList'
@@ -327,10 +351,12 @@ export async function exportNoteToPdf(
         ensureSpace(24);
         cells.forEach((cell, cIdx) => {
           const cx = margin + cIdx * colW;
-          pdf.setDrawColor(203, 213, 225);
+          if (darkBg) pdf.setDrawColor(148, 163, 184);
+          else pdf.setDrawColor(203, 213, 225);
           pdf.rect(cx, y - 12, colW, 20);
           pdf.setFont('helvetica', rIdx === 0 ? 'bold' : 'normal');
-          pdf.setTextColor(15, 23, 42);
+          if (darkBg) pdf.setTextColor(250, 247, 242);
+          else pdf.setTextColor(15, 23, 42);
           pdf.text(collectPlainText(cell).slice(0, 32), cx + 5, y + 2);
         });
         y += 20;

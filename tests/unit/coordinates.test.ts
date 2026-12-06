@@ -31,17 +31,16 @@ test('zoomAtScreenPoint keeps world point under cursor stationary', () => {
   assert.ok(Math.abs(worldBefore.y - worldAfter.y) < 1e-9);
 });
 
-test('hitTestObject handles rect, ellipse, arrow, and frame priority', () => {
-  const frame: WhiteboardObject = {
-    id: 'f1',
-    type: 'frame',
-    title: 'Group',
+test('hitTestObject handles rect, ellipse, arrow, and zIndex priority', () => {
+  const ellipse: WhiteboardObject = {
+    id: 'e1',
+    type: 'ellipse',
     x: 0,
     y: 0,
     width: 400,
     height: 300,
     rotation: 0,
-    zIndex: 10,
+    zIndex: 1,
     locked: false,
     style: { stroke: '#94a3b8', fill: 'transparent', strokeWidth: 1.5, opacity: 1 },
   };
@@ -77,12 +76,12 @@ test('hitTestObject handles rect, ellipse, arrow, and frame priority', () => {
   assert.equal(hitTestObject({ x: 100, y: 90 }, rect), true);
   assert.equal(hitTestObject({ x: 10, y: 10 }, rect), false);
   assert.equal(hitTestObject({ x: 200, y: 93 }, arrow), true);
-  // Clicking inner rect selects rect even if frame has higher zIndex
-  const top = hitTestTopObject({ x: 100, y: 90 }, [frame, rect, arrow]);
+  // Clicking overlapping rect selects highest zIndex object
+  const top = hitTestTopObject({ x: 100, y: 90 }, [ellipse, rect, arrow]);
   assert.equal(top?.id, 'r1');
-  // Clicking frame border selects frame
-  const topBorder = hitTestTopObject({ x: 2, y: 150 }, [frame, rect, arrow]);
-  assert.equal(topBorder?.id, 'f1');
+  // Clicking outer ellipse selects ellipse
+  const topOuter = hitTestTopObject({ x: 120, y: 20 }, [ellipse, rect, arrow]);
+  assert.equal(topOuter?.id, 'e1');
 });
 
 test('computeZoomToFit centers objects in viewport', () => {

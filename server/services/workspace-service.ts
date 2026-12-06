@@ -655,7 +655,11 @@ export class WorkspaceService {
         backupRetentionCount: 15,
       };
     }
-    return AppSettingsSchema.parse(JSON.parse(row.value_json)) as AppSettings;
+    const raw = JSON.parse(row.value_json) as Record<string, unknown>;
+    if (raw && raw.theme === 'aesthetic') {
+      raw.theme = 'aurora';
+    }
+    return AppSettingsSchema.parse(raw) as AppSettings;
   }
 
   public saveSettings(settings: unknown): AppSettings {
@@ -911,7 +915,11 @@ export class WorkspaceService {
       }
 
       if (parsed.settings) {
-        this.saveSettings(parsed.settings);
+        const normalizedSettings =
+          (parsed.settings as unknown as { theme?: string }).theme === 'aesthetic'
+            ? { ...parsed.settings, theme: 'aurora' }
+            : parsed.settings;
+        this.saveSettings(normalizedSettings);
       }
 
       this.db.exec('COMMIT');

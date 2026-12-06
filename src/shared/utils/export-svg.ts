@@ -136,10 +136,6 @@ function renderObjectToSvg(obj: WhiteboardObject): string {
     return `<g opacity="${opacity}"${transformAttr}><text x="${obj.x + 4}" y="${obj.y + fs}" font-family="${fontFamily}" font-size="${fs}" fill="${color}">${tspans}</text></g>`;
   }
 
-  if (obj.type === 'frame') {
-    return `<g opacity="${opacity}"${transformAttr}><rect x="${obj.x}" y="${obj.y}" width="${obj.width}" height="${obj.height}" rx="8" fill="rgba(148,163,184,0.06)" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4" /><text x="${obj.x + 8}" y="${obj.y - 8}" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="600" fill="#475569">${escapeXml(obj.title)}</text></g>`;
-  }
-
   if (obj.type === 'image') {
     const safeSrc = escapeXml(obj.src);
     return `<g opacity="${opacity}"${transformAttr}><image href="${safeSrc}" x="${obj.x}" y="${obj.y}" width="${obj.width}" height="${obj.height}" preserveAspectRatio="xMidYMid slice" /></g>`;

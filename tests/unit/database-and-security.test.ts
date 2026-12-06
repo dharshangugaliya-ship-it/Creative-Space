@@ -122,12 +122,21 @@ test('Backup creation and restoration roundtrips boards, notes, and embedded dra
   }
 });
 
-test('Settings schema and SQLite persistence support aesthetic, blush, and linen theme modes', async () => {
+test('Settings schema and SQLite persistence support all theme modes including lavender, velvet, and botanical', async () => {
   const { AppSettingsSchema } = await import('../../src/shared/schemas/documents');
   const { tmpDir, db, service } = makeTempWorkspace();
   try {
     const base = service.getSettings();
-    for (const theme of ['aesthetic', 'blush', 'linen'] as const) {
+    for (const theme of [
+      'amethyst',
+      'tiramisu',
+      'aurora',
+      'blush',
+      'linen',
+      'lavender',
+      'velvet',
+      'botanical',
+    ] as const) {
       const parsed = AppSettingsSchema.parse({ ...base, theme });
       assert.equal(parsed.theme, theme);
 
@@ -135,6 +144,47 @@ test('Settings schema and SQLite persistence support aesthetic, blush, and linen
       assert.equal(saved.theme, theme);
       assert.equal(service.getSettings().theme, theme);
     }
+
+    // Legacy stored value normalizes to aurora cleanly
+    db.prepare(`UPDATE settings SET value_json = ? WHERE key = 'app_settings'`).run(
+      JSON.stringify({ ...base, theme: 'aesthetic' })
+    );
+    assert.equal(service.getSettings().theme, 'aurora');
+  } finally {
+    db.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Note pageConfig backgroundColor passes schema validation and persists in SQLite', async () => {
+  const { NoteDocumentSchema } = await import('../../src/shared/schemas/documents');
+  const { tmpDir, db, service } = makeTempWorkspace();
+  try {
+    const note = service.createNote('Palette Note');
+    const updatedPayload = NoteDocumentSchema.parse({
+      ...note,
+      pageConfig: {
+        ...note.pageConfig,
+        backgroundColor: '#EBE8F9',
+      },
+    });
+    const saved = service.saveNote(note.id, updatedPayload, note.revision);
+    assert.equal(saved.pageConfig.backgroundColor, '#EBE8F9');
+    assert.equal(service.getNote(note.id)?.pageConfig.backgroundColor, '#EBE8F9');
+
+    const velvetSaved = service.saveNote(
+      note.id,
+      {
+        ...saved,
+        pageConfig: {
+          ...saved.pageConfig,
+          backgroundColor: '#1E3226',
+        },
+      },
+      saved.revision
+    );
+    assert.equal(velvetSaved.pageConfig.backgroundColor, '#1E3226');
+    assert.equal(service.getNote(note.id)?.pageConfig.backgroundColor, '#1E3226');
   } finally {
     db.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });

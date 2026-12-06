@@ -182,25 +182,6 @@ export function hitTestObject(
     return nx * nx + ny * ny <= 1;
   }
 
-  if (obj.type === 'frame') {
-    // Allow clicking frame header bar or border
-    const inHeader =
-      local.x >= obj.x - tolerance &&
-      local.x <= obj.x + Math.min(obj.width, 220) + tolerance &&
-      local.y >= obj.y - 28 - tolerance &&
-      local.y <= obj.y + 8;
-    const onBorder =
-      local.x >= obj.x - tolerance &&
-      local.x <= obj.x + obj.width + tolerance &&
-      local.y >= obj.y - tolerance &&
-      local.y <= obj.y + obj.height + tolerance &&
-      (local.x <= obj.x + tolerance * 1.5 ||
-        local.x >= obj.x + obj.width - tolerance * 1.5 ||
-        local.y <= obj.y + tolerance * 1.5 ||
-        local.y >= obj.y + obj.height - tolerance * 1.5);
-    return inHeader || onBorder;
-  }
-
   return (
     local.x >= obj.x - tolerance &&
     local.x <= obj.x + obj.width + tolerance &&
@@ -215,14 +196,8 @@ export function hitTestTopObject(
   tolerance: number = 8
 ): WhiteboardObject | null {
   const sorted = [...objects].sort((a, b) => b.zIndex - a.zIndex);
-  // Check non-frame objects first so clicking inside a frame selects inner objects cleanly
   for (const obj of sorted) {
-    if (obj.type !== 'frame' && hitTestObject(worldPoint, obj, tolerance)) {
-      return obj;
-    }
-  }
-  for (const obj of sorted) {
-    if (obj.type === 'frame' && hitTestObject(worldPoint, obj, tolerance)) {
+    if (hitTestObject(worldPoint, obj, tolerance)) {
       return obj;
     }
   }
