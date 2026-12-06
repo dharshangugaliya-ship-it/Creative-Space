@@ -14,6 +14,7 @@ import {
 import DOMPurify from 'dompurify';
 import { jsPDF } from 'jspdf';
 import { marked } from 'marked';
+import { findWorkspaceFont } from '../../../shared/constants/fonts';
 import type {
   EmbeddedDrawingDocument,
   NoteDocument,
@@ -62,6 +63,10 @@ function buildTextRuns(nodes?: TiptapJSONNode[]): TextRun[] {
         typeof textStyleMark?.attrs?.color === 'string'
           ? textStyleMark.attrs.color.replace('#', '')
           : undefined;
+      const font =
+        typeof textStyleMark?.attrs?.fontFamily === 'string'
+          ? findWorkspaceFont(textStyleMark.attrs.fontFamily)?.primaryName
+          : undefined;
 
       runs.push(
         new TextRun({
@@ -72,6 +77,7 @@ function buildTextRuns(nodes?: TiptapJSONNode[]): TextRun[] {
           underline,
           superScript,
           subScript,
+          font,
           color: color && /^[0-9a-fA-F]{6}$/.test(color) ? color : undefined,
         })
       );

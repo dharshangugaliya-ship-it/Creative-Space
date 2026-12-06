@@ -5,6 +5,7 @@ interface PageLayoutShellProps {
   layoutMode: NoteLayoutMode;
   pageConfig: NotePageConfig;
   lineSpacing: number;
+  onEmptySurfaceDoubleTap?: () => void;
   children: React.ReactNode;
 }
 
@@ -29,15 +30,66 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
   layoutMode,
   pageConfig,
   lineSpacing,
+  onEmptySurfaceDoubleTap,
   children,
 }) => {
   const contentRef = useRef<HTMLDivElement>(null);
+  const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const lastDblTriggerAtRef = useRef(0);
   const [pageCount, setPageCount] = useState(1);
 
   const dims = PAGE_DIMENSIONS_PX[pageConfig.pageSize][pageConfig.orientation];
   const marginPx = MARGINS_PX[pageConfig.margins];
   const headerFooterOffset = (pageConfig.showHeader ? 36 : 0) + (pageConfig.showFooter ? 36 : 0);
   const usablePageHeight = Math.max(300, dims.h - marginPx * 2 - headerFooterOffset);
+
+  const triggerWriteIfSurface = (target: EventTarget | null) => {
+    if (!onEmptySurfaceDoubleTap || !(target instanceof HTMLElement)) return;
+    if (
+      target.closest(
+        '[data-node-view-wrapper], button, input, select, textarea, a'
+      )
+    ) {
+      return;
+    }
+    const prose = target.closest('.ProseMirror');
+    if (!prose) {
+      onEmptySurfaceDoubleTap();
+      return;
+    }
+    // If inside .ProseMirror on an empty block / root container rather than a populated text line, ensure focus
+    if (target === prose || (target.tagName === 'P' && (target.textContent || '').trim() === '')) {
+      onEmptySurfaceDoubleTap();
+    }
+  };
+
+  const handleSurfaceDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (Date.now() - lastDblTriggerAtRef.current < 150) return;
+    triggerWriteIfSurface(e.target);
+  };
+
+  const handleSurfacePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse') return;
+    pointerStartRef.current = { x: e.clientX, y: e.clientY };
+  };
+
+  const handleSurfacePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse') return;
+    const start = pointerStartRef.current;
+    pointerStartRef.current = null;
+    if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 16) return;
+
+    const now = Date.now();
+    const prev = lastTapRef.current;
+    if (prev && now - prev.time < 350 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) <= 28) {
+      lastTapRef.current = null;
+      lastDblTriggerAtRef.current = now;
+      triggerWriteIfSurface(e.target);
+    } else {
+      lastTapRef.current = { time: now, x: e.clientX, y: e.clientY };
+    }
+  };
 
   useEffect(() => {
     if (layoutMode !== 'page' || !contentRef.current) {
@@ -68,7 +120,10 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
     return (
       <div
         data-testid="notes-layout-continuous"
-        className="flex-1 overflow-y-auto bg-white dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-cream px-6 sm:px-12 py-10"
+        onDoubleClick={handleSurfaceDoubleClick}
+        onPointerDown={handleSurfacePointerDown}
+        onPointerUp={handleSurfacePointerUp}
+        className="flex-1 overflow-y-auto bg-white dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-cream px-6 sm:px-12 py-10 cursor-text"
       >
         <div
           style={{ lineHeight: String(lineSpacing) }}
@@ -86,7 +141,10 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
     <div
       data-testid="notes-layout-page"
       data-page-count={pageCount}
-      className="flex-1 overflow-auto bg-slate-200/75 dark:bg-slate-900/90 aesthetic:bg-forest-deep blush:bg-blush-soft linen:bg-linen-sand py-8 px-6"
+      onDoubleClick={handleSurfaceDoubleClick}
+      onPointerDown={handleSurfacePointerDown}
+      onPointerUp={handleSurfacePointerUp}
+      className="flex-1 overflow-auto bg-slate-200/75 dark:bg-slate-900/90 aesthetic:bg-forest-deep blush:bg-blush-soft linen:bg-linen-sand py-8 px-6 cursor-text"
     >
       <div
         style={{ width: `${dims.w}px` }}

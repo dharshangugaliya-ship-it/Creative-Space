@@ -1,3 +1,4 @@
+import { resolveFontCssFamily } from '../constants/fonts';
 import type { WhiteboardObject } from '../types';
 import { getCombinedBounds } from './coordinates';
 
@@ -62,16 +63,18 @@ function renderObjectToSvg(obj: WhiteboardObject): string {
     return `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${opacity}"${dashAttr} />`;
   }
 
+  const fontFamily = escapeXml(resolveFontCssFamily(obj.style.fontFamily));
+
   if (obj.type === 'rect') {
     const label = obj.text
-      ? `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-family="DM Sans, sans-serif" font-size="${obj.style.fontSize || 14}" fill="${escapeXml(obj.style.textColor || '#0f172a')}">${escapeXml(obj.text)}</text>`
+      ? `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-family="${fontFamily}" font-size="${obj.style.fontSize || 14}" fill="${escapeXml(obj.style.textColor || '#0f172a')}">${escapeXml(obj.text)}</text>`
       : '';
     return `<g opacity="${opacity}"${transformAttr}><rect x="${obj.x}" y="${obj.y}" width="${obj.width}" height="${obj.height}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${dashAttr} />${label}</g>`;
   }
 
   if (obj.type === 'ellipse') {
     const label = obj.text
-      ? `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-family="DM Sans, sans-serif" font-size="${obj.style.fontSize || 14}" fill="${escapeXml(obj.style.textColor || '#0f172a')}">${escapeXml(obj.text)}</text>`
+      ? `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-family="${fontFamily}" font-size="${obj.style.fontSize || 14}" fill="${escapeXml(obj.style.textColor || '#0f172a')}">${escapeXml(obj.text)}</text>`
       : '';
     return `<g opacity="${opacity}"${transformAttr}><ellipse cx="${cx}" cy="${cy}" rx="${obj.width / 2}" ry="${obj.height / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${dashAttr} />${label}</g>`;
   }
@@ -79,7 +82,7 @@ function renderObjectToSvg(obj: WhiteboardObject): string {
   if (obj.type === 'diamond') {
     const pts = `${cx},${obj.y} ${obj.x + obj.width},${cy} ${cx},${obj.y + obj.height} ${obj.x},${cy}`;
     const label = obj.text
-      ? `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-family="DM Sans, sans-serif" font-size="${obj.style.fontSize || 14}" fill="${escapeXml(obj.style.textColor || '#0f172a')}">${escapeXml(obj.text)}</text>`
+      ? `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-family="${fontFamily}" font-size="${obj.style.fontSize || 14}" fill="${escapeXml(obj.style.textColor || '#0f172a')}">${escapeXml(obj.text)}</text>`
       : '';
     return `<g opacity="${opacity}"${transformAttr}><polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"${dashAttr} />${label}</g>`;
   }
@@ -87,7 +90,7 @@ function renderObjectToSvg(obj: WhiteboardObject): string {
   if (obj.type === 'triangle') {
     const pts = `${cx},${obj.y} ${obj.x + obj.width},${obj.y + obj.height} ${obj.x},${obj.y + obj.height}`;
     const label = obj.text
-      ? `<text x="${cx}" y="${obj.y + obj.height * 0.65}" text-anchor="middle" dominant-baseline="central" font-family="DM Sans, sans-serif" font-size="${obj.style.fontSize || 14}" fill="${escapeXml(obj.style.textColor || '#0f172a')}">${escapeXml(obj.text)}</text>`
+      ? `<text x="${cx}" y="${obj.y + obj.height * 0.65}" text-anchor="middle" dominant-baseline="central" font-family="${fontFamily}" font-size="${obj.style.fontSize || 14}" fill="${escapeXml(obj.style.textColor || '#0f172a')}">${escapeXml(obj.text)}</text>`
       : '';
     return `<g opacity="${opacity}"${transformAttr}><polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"${dashAttr} />${label}</g>`;
   }
@@ -117,7 +120,7 @@ function renderObjectToSvg(obj: WhiteboardObject): string {
           `<tspan x="${obj.x + 12}" dy="${idx === 0 ? 0 : fs * 1.35}">${escapeXml(line)}</tspan>`
       )
       .join('');
-    return `<g opacity="${opacity}"${transformAttr}><rect x="${obj.x}" y="${obj.y}" width="${obj.width}" height="${obj.height}" rx="6" fill="${bg}" stroke="rgba(15,23,42,0.14)" stroke-width="1" /><text x="${obj.x + 12}" y="${obj.y + 24}" font-family="DM Sans, sans-serif" font-size="${fs}" fill="#0f172a">${tspans}</text></g>`;
+    return `<g opacity="${opacity}"${transformAttr}><rect x="${obj.x}" y="${obj.y}" width="${obj.width}" height="${obj.height}" rx="6" fill="${bg}" stroke="rgba(15,23,42,0.14)" stroke-width="1" /><text x="${obj.x + 12}" y="${obj.y + 24}" font-family="${fontFamily}" font-size="${fs}" fill="#0f172a">${tspans}</text></g>`;
   }
 
   if (obj.type === 'text') {
@@ -130,7 +133,7 @@ function renderObjectToSvg(obj: WhiteboardObject): string {
           `<tspan x="${obj.x + 4}" dy="${idx === 0 ? 0 : fs * 1.35}">${escapeXml(line)}</tspan>`
       )
       .join('');
-    return `<g opacity="${opacity}"${transformAttr}><text x="${obj.x + 4}" y="${obj.y + fs}" font-family="DM Sans, sans-serif" font-size="${fs}" fill="${color}">${tspans}</text></g>`;
+    return `<g opacity="${opacity}"${transformAttr}><text x="${obj.x + 4}" y="${obj.y + fs}" font-family="${fontFamily}" font-size="${fs}" fill="${color}">${tspans}</text></g>`;
   }
 
   if (obj.type === 'frame') {

@@ -29,6 +29,11 @@ import {
 } from 'lucide-react';
 import { workspaceApi } from '../../services/api';
 import { SaveQueueCoordinator, type SaveStatus } from '../../services/save-coordinator';
+import {
+  DEFAULT_FONT_CSS,
+  resolveFontCssFamily,
+  WORKSPACE_FONTS,
+} from '../../shared/constants/fonts';
 import type {
   GridType,
   Viewport,
@@ -80,6 +85,7 @@ export const WhiteboardWorkspace: React.FC = () => {
     opacity: 1,
     stickyColor: '#fef08a',
     fontSize: 16,
+    fontFamily: DEFAULT_FONT_CSS,
     dashed: false,
   });
 
@@ -942,6 +948,76 @@ export const WhiteboardWorkspace: React.FC = () => {
                 />
               </div>
 
+              {selectedObjects.some(
+                (o) =>
+                  o.type === 'text' ||
+                  o.type === 'sticky' ||
+                  o.type === 'rect' ||
+                  o.type === 'ellipse' ||
+                  o.type === 'diamond' ||
+                  o.type === 'triangle'
+              ) && (
+                <div className="space-y-3 pt-1">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="wb-object-font"
+                      className="text-xs font-medium text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate block"
+                    >
+                      Font Family
+                    </label>
+                    <select
+                      id="wb-object-font"
+                      aria-label="Object font family"
+                      value={resolveFontCssFamily(selectedObjects[0].style.fontFamily)}
+                      onChange={(e) => {
+                        const ff = e.target.value;
+                        setToolStyle((s) => ({ ...s, fontFamily: ff }));
+                        updateSelectedObjects(
+                          (o) => ({ ...o, style: { ...o.style, fontFamily: ff } }),
+                          'Change font family'
+                        );
+                      }}
+                      className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
+                    >
+                      {WORKSPACE_FONTS.map((font) => (
+                        <option key={font.id} value={font.cssFamily}>
+                          {font.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="wb-object-font-size"
+                      className="text-xs font-medium text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate block"
+                    >
+                      Font Size
+                    </label>
+                    <select
+                      id="wb-object-font-size"
+                      aria-label="Object font size"
+                      value={selectedObjects[0].style.fontSize || 16}
+                      onChange={(e) => {
+                        const fs = Number(e.target.value);
+                        setToolStyle((s) => ({ ...s, fontSize: fs }));
+                        updateSelectedObjects(
+                          (o) => ({ ...o, style: { ...o.style, fontSize: fs } }),
+                          'Change font size'
+                        );
+                      }}
+                      className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
+                    >
+                      {[12, 14, 16, 18, 22, 28, 36, 48].map((size) => (
+                        <option key={size} value={size}>
+                          {size}px
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-2">
                 <div className="text-xs font-medium text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate">
                   Layers & Grouping
@@ -1066,6 +1142,31 @@ export const WhiteboardWorkspace: React.FC = () => {
                     />
                   ))}
                 </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="wb-default-font"
+                  className="text-xs font-medium text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate block"
+                >
+                  Text Font
+                </label>
+                <select
+                  id="wb-default-font"
+                  aria-label="Default text font"
+                  value={resolveFontCssFamily(toolStyle.fontFamily)}
+                  onChange={(e) => setToolStyle((s) => ({ ...s, fontFamily: e.target.value }))}
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
+                >
+                  {WORKSPACE_FONTS.map((font) => (
+                    <option key={font.id} value={font.cssFamily}>
+                      {font.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-slate-400 aesthetic:text-mustard/75 blush:text-blush-muted/80 linen:text-linen-slate/80">
+                  Tip: Double-tap anywhere on the canvas to start writing text.
+                </p>
               </div>
             </div>
           )}

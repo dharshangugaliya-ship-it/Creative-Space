@@ -17,6 +17,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
+import { DEFAULT_FONT_CSS, WORKSPACE_FONTS } from '../../../shared/constants/fonts';
 import type {
   EmbeddedDrawingDocument,
   Viewport,
@@ -56,6 +57,7 @@ export const EmbeddedDrawingEditorModal: React.FC<EmbeddedDrawingEditorModalProp
     opacity: 1,
     stickyColor: '#fef08a',
     fontSize: 15,
+    fontFamily: DEFAULT_FONT_CSS,
     dashed: false,
   });
 
@@ -240,8 +242,41 @@ export const EmbeddedDrawingEditorModal: React.FC<EmbeddedDrawingEditorModalProp
               />
             ))}
           </div>
+          <div className="flex items-center gap-1.5">
+            <label
+              htmlFor="diagram-font-family"
+              className="text-xs text-slate-500 aesthetic:text-mustard blush:text-blush-muted linen:text-linen-slate"
+            >
+              Font:
+            </label>
+            <select
+              id="diagram-font-family"
+              aria-label="Diagram font family"
+              value={toolStyle.fontFamily || DEFAULT_FONT_CSS}
+              onChange={(e) => {
+                const ff = e.target.value;
+                setToolStyle((s) => ({ ...s, fontFamily: ff }));
+                if (selectedIds.length > 0) {
+                  const sel = new Set(selectedIds);
+                  commitObjects(
+                    objects.map((o) =>
+                      sel.has(o.id) ? { ...o, style: { ...o.style, fontFamily: ff } } : o
+                    ),
+                    'Change diagram font'
+                  );
+                }
+              }}
+              className="px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-white dark:bg-slate-900 aesthetic:bg-forest-deep blush:bg-white linen:bg-linen-cream aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink"
+            >
+              {WORKSPACE_FONTS.map((font) => (
+                <option key={font.id} value={font.cssFamily}>
+                  {font.label}
+                </option>
+              ))}
+            </select>
+          </div>
           <span className="text-xs text-slate-400 aesthetic:text-mustard/80 blush:text-blush-muted/85 linen:text-linen-slate/85 ml-auto">
-            Double-click any shape or sticky note to edit its label
+            Double-tap empty space to write text, or double-click a shape to edit
           </span>
         </div>
 

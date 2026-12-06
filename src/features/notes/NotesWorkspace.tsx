@@ -60,6 +60,7 @@ import {
 } from 'lucide-react';
 import { workspaceApi } from '../../services/api';
 import { SaveQueueCoordinator, type SaveStatus } from '../../services/save-coordinator';
+import { findWorkspaceFont, WORKSPACE_FONTS } from '../../shared/constants/fonts';
 import type {
   EmbeddedDrawingDocument,
   NoteDocument,
@@ -451,6 +452,24 @@ export const NotesWorkspace: React.FC = () => {
     }),
     [note?.id, drawingsCache, handleOpenDrawingEditor]
   );
+
+  const handleEmptySurfaceDoubleTap = useCallback(() => {
+    if (!editor) return;
+    const doc = editor.state.doc;
+    const lastNode = doc.lastChild;
+    const endsWithEmptyParagraph =
+      lastNode?.type.name === 'paragraph' && lastNode.content.size === 0;
+    if (!endsWithEmptyParagraph) {
+      editor
+        .chain()
+        .focus('end')
+        .insertContentAt(doc.content.size, { type: 'paragraph' })
+        .focus('end')
+        .run();
+    } else {
+      editor.chain().focus('end').run();
+    }
+  }, [editor]);
 
   return (
     <div className="flex-1 flex overflow-hidden bg-slate-50 dark:bg-slate-950 aesthetic:bg-forest-deep blush:bg-blush-mist linen:bg-linen-canvas">
@@ -907,7 +926,7 @@ export const NotesWorkspace: React.FC = () => {
             </div>
 
             {/* Formatting Ribbon */}
-            <div className="px-4 py-1.5 border-b border-slate-200 dark:border-slate-800 aesthetic:border-mustard/20 blush:border-blush-rose linen:border-linen-taupe/55 bg-slate-50 dark:bg-slate-900/60 aesthetic:bg-forest blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink flex items-center gap-0.5 overflow-x-auto shrink-0">
+            <div className="px-4 py-1.5 border-b border-slate-200 dark:border-slate-800 aesthetic:border-mustard/20 blush:border-blush-rose linen:border-linen-taupe/55 bg-slate-50 dark:bg-slate-900/60 aesthetic:bg-forest blush:bg-blush-mist linen:bg-linen-sand/45 aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink flex flex-wrap items-center gap-0.5 shrink-0">
               <button
                 type="button"
                 aria-label="Undo text"
@@ -1054,6 +1073,24 @@ export const NotesWorkspace: React.FC = () => {
               </button>
 
               <select
+                aria-label="Font family"
+                value={findWorkspaceFont(editor.getAttributes('textStyle').fontFamily)?.cssFamily || ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val) editor.chain().focus().setFontFamily(val).run();
+                  else editor.chain().focus().unsetFontFamily().run();
+                }}
+                className="px-1.5 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-white dark:bg-slate-900 aesthetic:bg-forest-deep blush:bg-white linen:bg-linen-cream aesthetic:text-eggnog blush:text-blush-ink linen:text-linen-ink ml-1 max-w-36"
+              >
+                <option value="">Font (Default)</option>
+                {WORKSPACE_FONTS.map((font) => (
+                  <option key={font.id} value={font.cssFamily}>
+                    {font.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
                 aria-label="Font size"
                 defaultValue=""
                 onChange={(e) => {
@@ -1075,7 +1112,7 @@ export const NotesWorkspace: React.FC = () => {
                 aria-label="Text color"
                 defaultValue="#0f172a"
                 onChange={(e) => editor.chain().focus().setColor(e.target.value).run()}
-                className="w-6 h-6 p-0.5 rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-white aesthetic:bg-forest-deep blush:bg-white linen:bg-linen-cream cursor-pointer"
+                className="w-6 h-6 p-0.5 rounded border border-slate-200 dark:border-slate-700 aesthetic:border-mustard/25 blush:border-blush-rose linen:border-linen-taupe/60 bg-white aesthetic:bg-forest-deep blush:bg-white linen:bg-linen-cream shrink-0 cursor-pointer"
               />
 
               <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 aesthetic:bg-mustard/25 blush:bg-blush-rose linen:bg-linen-taupe/50 mx-1" />
@@ -1250,7 +1287,7 @@ export const NotesWorkspace: React.FC = () => {
                 type="button"
                 aria-label="Insert page break"
                 onClick={() => editor.chain().focus().insertPageBreak().run()}
-                className="flex items-center gap-1 px-2 py-1 text-xs rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand cursor-pointer"
+                className="flex items-center gap-1 px-2 py-1 text-xs rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 aesthetic:hover:bg-forest-raised blush:hover:bg-blush-warm linen:hover:bg-linen-sand whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <SeparatorHorizontal className="w-3.5 h-3.5" />
                 <span>Page Break</span>
@@ -1259,7 +1296,7 @@ export const NotesWorkspace: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void handleInsertNewDrawing()}
-                className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md bg-blue-600 text-white hover:bg-blue-700 aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:hover:bg-mustard blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate ml-auto cursor-pointer"
+                className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md bg-blue-600 text-white hover:bg-blue-700 aesthetic:bg-copper aesthetic:text-forest-deep aesthetic:hover:bg-mustard blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate ml-auto whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <PenTool className="w-3.5 h-3.5" />
                 <span>Insert Drawing</span>
@@ -1345,6 +1382,7 @@ export const NotesWorkspace: React.FC = () => {
                 layoutMode={note.layoutMode}
                 pageConfig={note.pageConfig}
                 lineSpacing={lineSpacing}
+                onEmptySurfaceDoubleTap={handleEmptySurfaceDoubleTap}
               >
                 <EditorContent editor={editor} />
               </PageLayoutShell>

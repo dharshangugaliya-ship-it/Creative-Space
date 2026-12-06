@@ -1,3 +1,4 @@
+import { resolveFontCssFamily } from '../../../shared/constants/fonts';
 import type {
   GridType,
   Point,
@@ -194,7 +195,17 @@ export function drawObject(
       ctx.stroke();
     }
     if (obj.text) {
-      drawCenteredText(ctx, obj.text, obj.x, obj.y, obj.width, obj.height, obj.style.fontSize || 14, obj.style.textColor || '#0f172a');
+      drawCenteredText(
+        ctx,
+        obj.text,
+        obj.x,
+        obj.y,
+        obj.width,
+        obj.height,
+        obj.style.fontSize || 14,
+        obj.style.textColor || '#0f172a',
+        resolveFontCssFamily(obj.style.fontFamily)
+      );
     }
     ctx.restore();
     return;
@@ -221,7 +232,17 @@ export function drawObject(
       ctx.stroke();
     }
     if (obj.text) {
-      drawCenteredText(ctx, obj.text, obj.x, obj.y, obj.width, obj.height, obj.style.fontSize || 14, obj.style.textColor || '#0f172a');
+      drawCenteredText(
+        ctx,
+        obj.text,
+        obj.x,
+        obj.y,
+        obj.width,
+        obj.height,
+        obj.style.fontSize || 14,
+        obj.style.textColor || '#0f172a',
+        resolveFontCssFamily(obj.style.fontFamily)
+      );
     }
     ctx.restore();
     return;
@@ -246,7 +267,17 @@ export function drawObject(
       ctx.stroke();
     }
     if (obj.text) {
-      drawCenteredText(ctx, obj.text, obj.x + obj.width * 0.15, obj.y + obj.height * 0.15, obj.width * 0.7, obj.height * 0.7, obj.style.fontSize || 14, obj.style.textColor || '#0f172a');
+      drawCenteredText(
+        ctx,
+        obj.text,
+        obj.x + obj.width * 0.15,
+        obj.y + obj.height * 0.15,
+        obj.width * 0.7,
+        obj.height * 0.7,
+        obj.style.fontSize || 14,
+        obj.style.textColor || '#0f172a',
+        resolveFontCssFamily(obj.style.fontFamily)
+      );
     }
     ctx.restore();
     return;
@@ -269,7 +300,17 @@ export function drawObject(
       ctx.stroke();
     }
     if (obj.text) {
-      drawCenteredText(ctx, obj.text, obj.x + obj.width * 0.15, obj.y + obj.height * 0.35, obj.width * 0.7, obj.height * 0.55, obj.style.fontSize || 14, obj.style.textColor || '#0f172a');
+      drawCenteredText(
+        ctx,
+        obj.text,
+        obj.x + obj.width * 0.15,
+        obj.y + obj.height * 0.35,
+        obj.width * 0.7,
+        obj.height * 0.55,
+        obj.style.fontSize || 14,
+        obj.style.textColor || '#0f172a',
+        resolveFontCssFamily(obj.style.fontFamily)
+      );
     }
     ctx.restore();
     return;
@@ -321,7 +362,8 @@ export function drawObject(
     ctx.stroke();
 
     const fs = obj.style.fontSize || 15;
-    ctx.font = `400 ${fs}px "DM Sans", sans-serif`;
+    const fontFamily = resolveFontCssFamily(obj.style.fontFamily);
+    ctx.font = `400 ${fs}px ${fontFamily}`;
     ctx.fillStyle = '#0f172a';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
@@ -338,7 +380,8 @@ export function drawObject(
 
   if (obj.type === 'text') {
     const fs = obj.style.fontSize || 18;
-    ctx.font = `500 ${fs}px "DM Sans", sans-serif`;
+    const fontFamily = resolveFontCssFamily(obj.style.fontFamily);
+    ctx.font = `500 ${fs}px ${fontFamily}`;
     ctx.fillStyle = obj.style.textColor || obj.style.stroke || '#0f172a';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
@@ -381,9 +424,10 @@ function drawCenteredText(
   w: number,
   h: number,
   fontSize: number,
-  color: string
+  color: string,
+  fontFamily: string
 ): void {
-  ctx.font = `500 ${fontSize}px "DM Sans", sans-serif`;
+  ctx.font = `500 ${fontSize}px ${fontFamily}`;
   ctx.fillStyle = color;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { DEFAULT_FONT_CSS, resolveFontCssFamily } from '../../../shared/constants/fonts';
 import type {
   GridType,
   Point,
+  TextObject,
   Viewport,
   WhiteboardObject,
 } from '../../../shared/types';
@@ -40,6 +42,7 @@ export interface ActiveToolStyle {
   opacity: number;
   stickyColor: string;
   fontSize: number;
+  fontFamily?: string;
   dashed: boolean;
 }
 
@@ -98,12 +101,26 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
   const dirtyRef = useRef(true);
   const spaceDownRef = useRef(false);
 
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const lastTapRef = useRef<{ time: number; screenPt: Point; pointerType: string } | null>(null);
+  const lastDblTriggerAtRef = useRef(0);
+  const activeEditSessionRef = useRef<string | null>(null);
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
+  const [draftTextObject, setDraftTextObject] = useState<TextObject | null>(null);
 
   objectsRef.current = objects;
   viewportRef.current = viewport;
   selectedIdsRef.current = new Set(selectedIds);
+
+  useEffect(() => {
+    if (editingId && textareaRef.current) {
+      textareaRef.current.focus();
+      const len = textareaRef.current.value.length;
+      textareaRef.current.setSelectionRange(len, len);
+    }
+  }, [editingId]);
 
   const requestDraw = useCallback(() => {
     dirtyRef.current = true;
@@ -112,6 +129,28 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
   useEffect(() => {
     requestDraw();
   }, [objects, viewport, background, gridType, gridVisible, selectedIds, requestDraw]);
+
+  // Ensure Google Fonts used by canvas objects/tool are fetched and trigger a redraw once loaded
+  useEffect(() => {
+    if (typeof document === 'undefined' || !('fonts' in document)) return;
+    const fontsToLoad = new Set<string>();
+    if (toolStyle.fontFamily) fontsToLoad.add(resolveFontCssFamily(toolStyle.fontFamily));
+    for (const obj of objects) {
+      if (obj.style.fontFamily) fontsToLoad.add(resolveFontCssFamily(obj.style.fontFamily));
+    }
+    let cancelled = false;
+    Promise.allSettled(
+      Array.from(fontsToLoad).map((ff) => document.fonts.load(`500 16px ${ff}`))
+    ).then(() => {
+      if (!cancelled) requestDraw();
+    });
+    const onFontsDone = () => requestDraw();
+    document.fonts.addEventListener?.('loadingdone', onFontsDone);
+    return () => {
+      cancelled = true;
+      document.fonts.removeEventListener?.('loadingdone', onFontsDone);
+    };
+  }, [objects, toolStyle.fontFamily, requestDraw]);
 
   // Animation loop for dirty-flag rendering
   useEffect(() => {
@@ -325,59 +364,43 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
       return;
     }
 
-    if (tool === 'sticky' || tool === 'text') {
+    if (tool === 'sticky') {
       const nextZ =
         objectsRef.current.reduce((max, o) => Math.max(max, o.zIndex), 0) + 1;
       const x = snapToGrid ? snapValue(worldPt.x) : worldPt.x;
       const y = snapToGrid ? snapValue(worldPt.y) : worldPt.y;
       const id = createId(tool);
-      const newObj: WhiteboardObject =
-        tool === 'sticky'
-          ? {
-              id,
-              type: 'sticky',
-              x,
-              y,
-              width: 180,
-              height: 150,
-              rotation: 0,
-              zIndex: nextZ,
-              locked: false,
-              stickyColor: toolStyle.stickyColor,
-              text: 'Sticky Note',
-              style: {
-                stroke: '#eab308',
-                fill: toolStyle.stickyColor,
-                strokeWidth: 1,
-                opacity: 1,
-                fontSize: 15,
-              },
-            }
-          : {
-              id,
-              type: 'text',
-              x,
-              y,
-              width: 220,
-              height: 44,
-              rotation: 0,
-              zIndex: nextZ,
-              locked: false,
-              text: 'Double-click to edit',
-              style: {
-                stroke: toolStyle.stroke,
-                fill: 'transparent',
-                strokeWidth: 1,
-                opacity: 1,
-                fontSize: toolStyle.fontSize || 18,
-                textColor: toolStyle.stroke,
-              },
-            };
+      const newObj: WhiteboardObject = {
+        id,
+        type: 'sticky',
+        x,
+        y,
+        width: 180,
+        height: 150,
+        rotation: 0,
+        zIndex: nextZ,
+        locked: false,
+        stickyColor: toolStyle.stickyColor,
+        text: 'Sticky Note',
+        style: {
+          stroke: '#eab308',
+          fill: toolStyle.stickyColor,
+          strokeWidth: 1,
+          opacity: 1,
+          fontSize: 15,
+          fontFamily: resolveFontCssFamily(toolStyle.fontFamily),
+        },
+      };
 
       const updated = [...objectsRef.current, newObj];
-      onCommitObjects(updated, `Add ${tool}`);
+      onCommitObjects(updated, 'Add sticky');
       onSelectIds([id]);
       onChangeTool?.('select');
+      return;
+    }
+
+    if (tool === 'text') {
+      startNewTextAtWorldPoint(worldPt);
       return;
     }
 
@@ -432,6 +455,7 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
                 strokeWidth: toolStyle.strokeWidth,
                 opacity: toolStyle.opacity,
                 fontSize: toolStyle.fontSize,
+                fontFamily: resolveFontCssFamily(toolStyle.fontFamily),
                 dashed: toolStyle.dashed,
               },
             };
@@ -566,6 +590,9 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
     if (inter.mode === 'pan') {
       const dx = screenPt.x - inter.startScreen.x;
       const dy = screenPt.y - inter.startScreen.y;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+        inter.moved = true;
+      }
       onViewportChange(
         {
           ...inter.startViewport,
@@ -795,9 +822,15 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const inter = interactionRef.current;
     const mode = inter.mode;
+    const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
+    const tapDistance = Math.hypot(
+      screenPt.x - inter.startScreen.x,
+      screenPt.y - inter.startScreen.y
+    );
+
     interactionRef.current = {
       mode: 'none',
       startScreen: { x: 0, y: 0 },
@@ -808,6 +841,17 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
 
     if (mode === 'pan') {
       onViewportChange(viewportRef.current, true);
+      if (!inter.moved && tapDistance <= 16 && e.pointerType !== 'mouse') {
+        const now = Date.now();
+        const prev = lastTapRef.current;
+        if (prev && now - prev.time < 350 && Math.hypot(screenPt.x - prev.screenPt.x, screenPt.y - prev.screenPt.y) <= 28) {
+          lastTapRef.current = null;
+          lastDblTriggerAtRef.current = now;
+          openInlineTextAtScreenPoint(screenPt);
+          return;
+        }
+        lastTapRef.current = { time: now, screenPt, pointerType: e.pointerType };
+      }
       return;
     }
 
@@ -871,6 +915,18 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
       requestDraw();
     }
 
+    if (!inter.moved && tapDistance <= 16 && e.pointerType !== 'mouse') {
+      const now = Date.now();
+      const prev = lastTapRef.current;
+      if (prev && now - prev.time < 350 && Math.hypot(screenPt.x - prev.screenPt.x, screenPt.y - prev.screenPt.y) <= 28) {
+        lastTapRef.current = null;
+        lastDblTriggerAtRef.current = now;
+        openInlineTextAtScreenPoint(screenPt);
+      } else {
+        lastTapRef.current = { time: now, screenPt, pointerType: e.pointerType };
+      }
+    }
+
     previewObjectsRef.current = null;
   };
 
@@ -893,31 +949,105 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
     }
   };
 
-  const handleDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
+  const startNewTextAtWorldPoint = (worldPt: Point) => {
+    const nextZ = objectsRef.current.reduce((max, o) => Math.max(max, o.zIndex), 0) + 1;
+    const x = snapToGrid ? snapValue(worldPt.x) : worldPt.x;
+    const y = snapToGrid ? snapValue(worldPt.y - 12) : worldPt.y - 12;
+    const id = createId('text');
+    const newObj: TextObject = {
+      id,
+      type: 'text',
+      x,
+      y,
+      width: 240,
+      height: 48,
+      rotation: 0,
+      zIndex: nextZ,
+      locked: false,
+      text: '',
+      style: {
+        stroke: toolStyle.stroke,
+        fill: 'transparent',
+        strokeWidth: 1,
+        opacity: 1,
+        fontSize: toolStyle.fontSize || 18,
+        fontFamily: resolveFontCssFamily(toolStyle.fontFamily),
+        textColor: toolStyle.stroke,
+      },
+    };
+    activeEditSessionRef.current = id;
+    setDraftTextObject(newObj);
+    setEditingId(id);
+    setEditingText('');
+    onSelectIds([id]);
+    onChangeTool?.('select');
+  };
+
+  const openInlineTextAtScreenPoint = (screenPt: Point) => {
     const worldPt = screenToWorld(screenPt, viewportRef.current);
     const hit = hitTestTopObject(worldPt, objectsRef.current, 8 / viewportRef.current.zoom);
-    if (!hit || hit.locked) return;
-    if (
-      hit.type === 'sticky' ||
-      hit.type === 'text' ||
-      hit.type === 'rect' ||
-      hit.type === 'ellipse' ||
-      hit.type === 'diamond' ||
-      hit.type === 'triangle'
-    ) {
-      setEditingId(hit.id);
-      setEditingText(hit.text || '');
-    } else if (hit.type === 'frame') {
-      setEditingId(hit.id);
-      setEditingText(hit.title || '');
+    if (hit) {
+      if (hit.locked) return;
+      if (
+        hit.type === 'sticky' ||
+        hit.type === 'text' ||
+        hit.type === 'rect' ||
+        hit.type === 'ellipse' ||
+        hit.type === 'diamond' ||
+        hit.type === 'triangle'
+      ) {
+        activeEditSessionRef.current = hit.id;
+        setDraftTextObject(null);
+        setEditingId(hit.id);
+        setEditingText(hit.text || '');
+      } else if (hit.type === 'frame') {
+        activeEditSessionRef.current = hit.id;
+        setDraftTextObject(null);
+        setEditingId(hit.id);
+        setEditingText(hit.title || '');
+      }
+      return;
+    }
+
+    if (tool !== 'eraser' && tool !== 'pen' && tool !== 'line' && tool !== 'arrow') {
+      startNewTextAtWorldPoint(worldPt);
     }
   };
 
+  const handleDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (Date.now() - lastDblTriggerAtRef.current < 150) return;
+    const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
+    openInlineTextAtScreenPoint(screenPt);
+  };
+
   const commitInlineText = () => {
-    if (!editingId) return;
+    if (!editingId || activeEditSessionRef.current !== editingId) return;
+    const currentId = editingId;
+    activeEditSessionRef.current = null;
+    setEditingId(null);
+
+    if (draftTextObject && draftTextObject.id === currentId) {
+      setDraftTextObject(null);
+      if (!editingText.trim()) {
+        onSelectIds([]);
+        return;
+      }
+      const lines = editingText.split('\n');
+      const fs = draftTextObject.style.fontSize || 18;
+      const longestLine = Math.max(...lines.map((l) => l.length), 12);
+      const committedObj: TextObject = {
+        ...draftTextObject,
+        text: editingText,
+        width: Math.max(220, Math.min(560, longestLine * (fs * 0.62) + 24)),
+        height: Math.max(44, lines.length * (fs * 1.35) + 14),
+      };
+      onCommitObjects([...objectsRef.current, committedObj], 'Add text');
+      onSelectIds([committedObj.id]);
+      return;
+    }
+
     const updated = objectsRef.current.map((o) => {
-      if (o.id !== editingId) return o;
+      if (o.id !== currentId) return o;
       if (o.type === 'frame') return { ...o, title: editingText || 'Frame' };
       if (
         o.type === 'sticky' ||
@@ -931,12 +1061,13 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
       }
       return o;
     });
-    setEditingId(null);
     onCommitObjects(updated, 'Edit text');
   };
 
   const editingObject = editingId
-    ? objects.find((o) => o.id === editingId) || null
+    ? (draftTextObject && draftTextObject.id === editingId
+        ? draftTextObject
+        : objects.find((o) => o.id === editingId)) || null
     : null;
 
   const cursorClass =
@@ -967,8 +1098,10 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
 
       {editingObject && (
         <textarea
+          ref={textareaRef}
           autoFocus
           aria-label="Edit canvas object text"
+          placeholder="Type text..."
           value={editingText}
           onChange={(e) => setEditingText(e.target.value)}
           onBlur={commitInlineText}
@@ -982,10 +1115,12 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
             position: 'absolute',
             left: `${editingObject.x * viewport.zoom + viewport.x}px`,
             top: `${(editingObject.type === 'frame' ? editingObject.y - 32 : editingObject.y) * viewport.zoom + viewport.y}px`,
-            width: `${Math.max(140, editingObject.width * viewport.zoom)}px`,
+            width: `${Math.max(180, editingObject.width * viewport.zoom)}px`,
             height: `${editingObject.type === 'frame' ? 32 : Math.max(48, editingObject.height * viewport.zoom)}px`,
+            fontFamily: resolveFontCssFamily(editingObject.style.fontFamily || DEFAULT_FONT_CSS),
+            fontSize: `${Math.max(12, (editingObject.style.fontSize || (editingObject.type === 'text' ? 18 : 15)) * viewport.zoom)}px`,
           }}
-          className="p-2 text-sm rounded-md border-2 border-blue-600 bg-white text-slate-900 shadow-lg resize-none focus:outline-none z-20"
+          className="p-2 rounded-md border-2 border-blue-600 bg-white text-slate-900 placeholder:text-slate-400 shadow-lg resize-none focus:outline-none z-20"
         />
       )}
     </div>
