@@ -7,10 +7,13 @@ import {
   type InspectedPdfHandle,
 } from '../../services/pdf-importer';
 import {
+  deriveTitleFromPdfFileName,
   parsePdfPageSelection,
   type PdfNoteImportMode,
   type PdfWhiteboardLayout,
 } from '../../shared/utils/pdf-import';
+
+export type PdfNoteImportDestination = 'current' | 'new';
 
 export interface PdfImportConfirmedPayload {
   fileName: string;
@@ -21,6 +24,7 @@ export interface PdfImportConfirmedPayload {
   whiteboardLayout: PdfWhiteboardLayout;
   whiteboardLockPages: boolean;
   whiteboardIncludeLabels: boolean;
+  noteDestination: PdfNoteImportDestination;
   noteMode: PdfNoteImportMode;
   noteInsertPageBreaks: boolean;
   noteIncludePageHeadings: boolean;
@@ -30,6 +34,7 @@ interface PdfImportModalProps {
   target: 'whiteboard' | 'notes';
   initialFile?: File | null;
   defaultNotePageBreaks?: boolean;
+  allowNoteDestination?: boolean;
   onConfirm: (payload: PdfImportConfirmedPayload) => Promise<void>;
   onClose: () => void;
 }
@@ -44,6 +49,7 @@ export const PdfImportModal: React.FC<PdfImportModalProps> = ({
   target,
   initialFile = null,
   defaultNotePageBreaks = true,
+  allowNoteDestination = false,
   onConfirm,
   onClose,
 }) => {
@@ -62,6 +68,9 @@ export const PdfImportModal: React.FC<PdfImportModalProps> = ({
   const [wbIncludeLabels, setWbIncludeLabels] = useState(true);
 
   // Notes options
+  const [noteDestination, setNoteDestination] = useState<PdfNoteImportDestination>(
+    allowNoteDestination ? 'current' : 'new'
+  );
   const [noteMode, setNoteMode] = useState<PdfNoteImportMode>('text');
   const [notePageBreaks, setNotePageBreaks] = useState(defaultNotePageBreaks);
   const [notePageHeadings, setNotePageHeadings] = useState(true);
@@ -146,6 +155,10 @@ export const PdfImportModal: React.FC<PdfImportModalProps> = ({
         onProgress: (done, total) => setProgress({ done, total }),
       });
 
+      const resolvedNoteDestination: PdfNoteImportDestination = allowNoteDestination
+        ? noteDestination
+        : 'new';
+
       await onConfirm({
         fileName: inspected.fileName,
         title: inspected.title,
@@ -155,6 +168,7 @@ export const PdfImportModal: React.FC<PdfImportModalProps> = ({
         whiteboardLayout: wbLayout,
         whiteboardLockPages: wbLockPages,
         whiteboardIncludeLabels: wbIncludeLabels,
+        noteDestination: resolvedNoteDestination,
         noteMode,
         noteInsertPageBreaks: notePageBreaks,
         noteIncludePageHeadings: notePageHeadings,
@@ -372,6 +386,54 @@ export const PdfImportModal: React.FC<PdfImportModalProps> = ({
               </div>
             ) : (
               <div className="space-y-3 pt-1">
+                {allowNoteDestination && (
+                  <div className="space-y-1.5">
+                    <span className="block font-medium text-slate-700 dark:text-slate-300 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen">
+                      Destination
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        data-testid="pdf-note-dest-current"
+                        disabled={busy}
+                        onClick={() => setNoteDestination('current')}
+                        className={`px-2.5 py-2 text-xs font-medium rounded-lg border cursor-pointer transition-colors ${
+                          noteDestination === 'current'
+                            ? 'border-teal-600 bg-teal-600 text-white amethyst:border-amethyst-bright amethyst:bg-amethyst-bright amethyst:text-white tiramisu:border-tiramisu-coffee tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:border-aurora-glow aurora:bg-aurora-glow aurora:text-aurora-abyss blush:border-blush-accent blush:bg-blush-accent blush:text-white linen:border-linen-ink linen:bg-linen-ink linen:text-linen-cream lavender:border-lavender-royal lavender:bg-lavender-royal lavender:text-white velvet:border-velvet-copper velvet:bg-velvet-copper velvet:text-velvet-deep botanical:border-botanical-forest botanical:bg-botanical-forest botanical:text-white'
+                            : 'border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/30 botanical:border-botanical-sage text-slate-700 dark:text-slate-300 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen'
+                        }`}
+                      >
+                        Same Note
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="pdf-note-dest-new"
+                        disabled={busy}
+                        onClick={() => setNoteDestination('new')}
+                        className={`px-2.5 py-2 text-xs font-medium rounded-lg border cursor-pointer transition-colors ${
+                          noteDestination === 'new'
+                            ? 'border-teal-600 bg-teal-600 text-white amethyst:border-amethyst-bright amethyst:bg-amethyst-bright amethyst:text-white tiramisu:border-tiramisu-coffee tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:border-aurora-glow aurora:bg-aurora-glow aurora:text-aurora-abyss blush:border-blush-accent blush:bg-blush-accent blush:text-white linen:border-linen-ink linen:bg-linen-ink linen:text-linen-cream lavender:border-lavender-royal lavender:bg-lavender-royal lavender:text-white velvet:border-velvet-copper velvet:bg-velvet-copper velvet:text-velvet-deep botanical:border-botanical-forest botanical:bg-botanical-forest botanical:text-white'
+                            : 'border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/30 botanical:border-botanical-sage text-slate-700 dark:text-slate-300 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen'
+                        }`}
+                      >
+                        New Note
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {(!allowNoteDestination || noteDestination === 'new') && (
+                  <div
+                    data-testid="pdf-new-note-title-preview"
+                    className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/40 blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-mustard/25 botanical:border-botanical-sage bg-slate-50 dark:bg-slate-950/60 amethyst:bg-amethyst-void/60 tiramisu:bg-tiramisu-mascarpone/55 aurora:bg-aurora-abyss/60 blush:bg-blush-mist linen:bg-linen-sand/40 lavender:bg-lavender-mist/60 velvet:bg-velvet-deep/60 botanical:bg-botanical-seafoam/40 text-xs text-slate-600 dark:text-slate-300 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted truncate"
+                  >
+                    New note title:{' '}
+                    <span className="font-semibold text-slate-900 dark:text-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen">
+                      {deriveTitleFromPdfFileName(inspected.fileName)}
+                    </span>
+                  </div>
+                )}
+
                 <div className="space-y-1.5">
                   <span className="block font-medium text-slate-700 dark:text-slate-300 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen">
                     Import Mode
@@ -473,7 +535,11 @@ export const PdfImportModal: React.FC<PdfImportModalProps> = ({
           >
             {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             <span>
-              {target === 'whiteboard' ? 'Place Pages on Board' : 'Insert into Note'}
+              {target === 'whiteboard'
+                ? 'Place Pages on Board'
+                : !allowNoteDestination || noteDestination === 'new'
+                  ? 'Create Note from PDF'
+                  : 'Insert into Note'}
             </span>
           </button>
         </div>

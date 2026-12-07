@@ -36,6 +36,13 @@ export function deriveTitleFromPdfFileName(fileName: string): string {
   return cleaned || 'Imported PDF';
 }
 
+export function deriveTitleFromImportedFileName(fileName: string): string {
+  const trimmed = fileName.trim();
+  if (!trimmed) return 'Imported Note';
+  const cleaned = trimmed.replace(/\.(pdf|md|markdown|txt|html|htm)$/i, '').trim();
+  return cleaned || 'Imported Note';
+}
+
 export function parsePdfPageSelection(spec: string, totalPages: number): number[] {
   if (!Number.isInteger(totalPages) || totalPages < 1) {
     throw new Error('PDF document contains no pages.');

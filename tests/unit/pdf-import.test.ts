@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   buildNoteTiptapNodesFromPdf,
   computeWhiteboardPdfLayout,
+  deriveTitleFromImportedFileName,
   deriveTitleFromPdfFileName,
   groupPdfTextItemsIntoParagraphs,
   parsePdfPageSelection,
@@ -10,7 +11,18 @@ import {
 
 test('deriveTitleFromPdfFileName strips extension and handles blank names', () => {
   assert.equal(deriveTitleFromPdfFileName('Q4 Architecture Spec.PDF'), 'Q4 Architecture Spec');
+  assert.equal(deriveTitleFromPdfFileName('my.report.v2.pdf'), 'my.report.v2');
+  assert.equal(deriveTitleFromPdfFileName('Lecture_01 - Intro.pdf'), 'Lecture_01 - Intro');
   assert.equal(deriveTitleFromPdfFileName('.pdf'), 'Imported PDF');
+});
+
+test('deriveTitleFromImportedFileName preserves imported note filenames across formats', () => {
+  assert.equal(deriveTitleFromImportedFileName('Study Guide.md'), 'Study Guide');
+  assert.equal(deriveTitleFromImportedFileName('chapter.1.markdown'), 'chapter.1');
+  assert.equal(deriveTitleFromImportedFileName('meeting-notes.txt'), 'meeting-notes');
+  assert.equal(deriveTitleFromImportedFileName('Project Brief.html'), 'Project Brief');
+  assert.equal(deriveTitleFromImportedFileName('Handout.PDF'), 'Handout');
+  assert.equal(deriveTitleFromImportedFileName('   '), 'Imported Note');
 });
 
 test('parsePdfPageSelection parses all, ranges, and rejects invalid specs', () => {

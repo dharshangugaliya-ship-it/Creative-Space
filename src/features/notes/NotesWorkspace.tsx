@@ -20,6 +20,7 @@ import {
 import { TaskItem } from '@tiptap/extension-task-item';
 import { TaskList } from '@tiptap/extension-task-list';
 import { Image } from '@tiptap/extension-image';
+import { DOMParser as PMDOMParser } from '@tiptap/pm/model';
 import {
   AlignCenter,
   AlignJustify,
@@ -87,6 +88,7 @@ import type {
 import { countWordsInTiptapNode, tiptapJsonToMarkdown } from '../../shared/utils/markdown';
 import {
   buildNoteTiptapNodesFromPdf,
+  deriveTitleFromImportedFileName,
   deriveTitleFromPdfFileName,
 } from '../../shared/utils/pdf-import';
 import { useAppStore } from '../../stores/useAppStore';
@@ -164,6 +166,12 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
   const [pendingDeletePageIdx, setPendingDeletePageIdx] = useState<number | null>(null);
   const [showPdfImportModal, setShowPdfImportModal] = useState(false);
   const [pendingPdfFile, setPendingPdfFile] = useState<File | null>(null);
+  const [pendingDocImport, setPendingDocImport] = useState<{
+    fileName: string;
+    derivedTitle: string;
+    html: string;
+  } | null>(null);
+  const [importingDocBusy, setImportingDocBusy] = useState(false);
 
   const clampNoteZoom = (z: number) => Math.min(2, Math.max(0.5, z));
 
@@ -493,6 +501,48 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const handleConfirmDocImport = async (destination: 'current' | 'new') => {
+    if (!pendingDocImport || !editor) return;
+    const { fileName, derivedTitle, html } = pendingDocImport;
+
+    if (destination === 'current' && note) {
+      editor.chain().focus().insertContent(html).run();
+      showToast(`Imported ${fileName} into note`, 'success');
+      setPendingDocImport(null);
+      return;
+    }
+
+    setImportingDocBusy(true);
+    try {
+      await saveCoordinatorRef.current?.flush();
+      const notebookId = selectedNotebookId === 'all' ? null : selectedNotebookId;
+      const createdNote = await workspaceApi.createNote(derivedTitle, notebookId);
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = html;
+      const pmDoc = PMDOMParser.fromSchema(editor.schema).parse(wrapper);
+      const content = pmDoc.toJSON() as TiptapJSONNode;
+
+      await workspaceApi.saveNote(
+        createdNote.id,
+        {
+          ...createdNote,
+          content,
+          wordCount: countWordsInTiptapNode(content),
+          updatedAt: Date.now(),
+        },
+        createdNote.revision
+      );
+      await refreshLists();
+      openNote(createdNote.id);
+      showToast(`Created note "${derivedTitle}"`, 'success');
+      setPendingDocImport(null);
+    } catch (err) {
+      showToast((err as Error).message, 'error');
+    } finally {
+      setImportingDocBusy(false);
+    }
+  };
+
   const handleImportDocument = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !editor) return;
@@ -504,17 +554,46 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
         return;
       }
       const text = await file.text();
+      let html: string;
       if (lower.endsWith('.md') || lower.endsWith('.markdown') || lower.endsWith('.txt')) {
-        const html = await markdownToSafeHtml(text);
-        editor.chain().focus().insertContent(html).run();
-        showToast(`Imported ${file.name}`, 'success');
+        html = await markdownToSafeHtml(text);
       } else if (lower.endsWith('.html') || lower.endsWith('.htm')) {
-        const safe = sanitizeImportedHtml(text);
-        editor.chain().focus().insertContent(safe).run();
-        showToast(`Imported sanitized HTML from ${file.name}`, 'success');
+        html = sanitizeImportedHtml(text);
       } else {
         throw new Error('Unsupported import format. Use .pdf, .md, .txt, or .html.');
       }
+
+      const derivedTitle = deriveTitleFromImportedFileName(file.name);
+      if (!note) {
+        await saveCoordinatorRef.current?.flush();
+        const notebookId = selectedNotebookId === 'all' ? null : selectedNotebookId;
+        const createdNote = await workspaceApi.createNote(derivedTitle, notebookId);
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = html;
+        const pmDoc = PMDOMParser.fromSchema(editor.schema).parse(wrapper);
+        const content = pmDoc.toJSON() as TiptapJSONNode;
+
+        await workspaceApi.saveNote(
+          createdNote.id,
+          {
+            ...createdNote,
+            content,
+            wordCount: countWordsInTiptapNode(content),
+            updatedAt: Date.now(),
+          },
+          createdNote.revision
+        );
+        await refreshLists();
+        openNote(createdNote.id);
+        showToast(`Created note "${derivedTitle}"`, 'success');
+        return;
+      }
+
+      setPendingDocImport({
+        fileName: file.name,
+        derivedTitle,
+        html,
+      });
     } catch (err) {
       showToast((err as Error).message, 'error');
     } finally {
@@ -555,6 +634,32 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
       insertPageBreaks: payload.noteInsertPageBreaks,
       includePageHeadings: payload.noteIncludePageHeadings,
     });
+
+    if (payload.noteDestination === 'new' || !note) {
+      await saveCoordinatorRef.current?.flush();
+      const notebookId = selectedNotebookId === 'all' ? null : selectedNotebookId;
+      const createdNote = await workspaceApi.createNote(docLabel, notebookId);
+      const content: TiptapJSONNode = { type: 'doc', content: nodes };
+
+      await workspaceApi.saveNote(
+        createdNote.id,
+        {
+          ...createdNote,
+          layoutMode: payload.noteInsertPageBreaks ? 'page' : createdNote.layoutMode,
+          content,
+          wordCount: countWordsInTiptapNode(content),
+          updatedAt: Date.now(),
+        },
+        createdNote.revision
+      );
+      await refreshLists();
+      openNote(createdNote.id);
+      showToast(
+        `Created note "${docLabel}" from ${payload.pages.length} PDF ${payload.pages.length === 1 ? 'page' : 'pages'}`,
+        'success'
+      );
+      return;
+    }
 
     editor
       .chain()
@@ -801,13 +906,28 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
             <p className="text-sm text-slate-600 dark:text-slate-400 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted">
               No note selected.
             </p>
-            <button
-              type="button"
-              onClick={() => void createAndOpenNote('Untitled Note')}
-              className="px-4 py-2 text-xs font-semibold rounded-lg bg-teal-600 text-white hover:bg-teal-700 amethyst:bg-amethyst-bright amethyst:text-white amethyst:hover:bg-amethyst-royal tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream tiramisu:hover:bg-tiramisu-cocoa aurora:bg-aurora-glow aurora:text-aurora-abyss aurora:hover:bg-aurora-lime blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate lavender:bg-lavender-plum lavender:text-white lavender:hover:bg-lavender-royal velvet:bg-velvet-copper velvet:text-velvet-deep velvet:hover:bg-velvet-mustard botanical:bg-botanical-forest botanical:text-white botanical:hover:bg-botanical-evergreen cursor-pointer"
-            >
-              Create New Note
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void createAndOpenNote('Untitled Note')}
+                className="px-4 py-2 text-xs font-semibold rounded-lg bg-teal-600 text-white hover:bg-teal-700 amethyst:bg-amethyst-bright amethyst:text-white amethyst:hover:bg-amethyst-royal tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream tiramisu:hover:bg-tiramisu-cocoa aurora:bg-aurora-glow aurora:text-aurora-abyss aurora:hover:bg-aurora-lime blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate lavender:bg-lavender-plum lavender:text-white lavender:hover:bg-lavender-royal velvet:bg-velvet-copper velvet:text-velvet-deep velvet:hover:bg-velvet-mustard botanical:bg-botanical-forest botanical:text-white botanical:hover:bg-botanical-evergreen cursor-pointer"
+              >
+                Create New Note
+              </button>
+              {editor && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingPdfFile(null);
+                    setShowPdfImportModal(true);
+                  }}
+                  className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage text-slate-700 dark:text-slate-200 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Import PDF</span>
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <>
@@ -2178,12 +2298,74 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
         />
       )}
 
+      {/* Markdown / HTML Document Import Destination Modal */}
+      {pendingDocImport && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="doc-import-dest-title"
+          className="fixed inset-0 z-50 bg-slate-950/50 amethyst:bg-amethyst-void/80 tiramisu:bg-tiramisu-cocoa/45 aurora:bg-aurora-abyss/80 blush:bg-blush-ink/35 linen:bg-linen-ink/40 lavender:bg-lavender-ink/35 velvet:bg-velvet-deep/80 botanical:bg-botanical-evergreen/45 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-sm rounded-xl border border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/30 tiramisu:border-tiramisu-border aurora:border-aurora-jade/50 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/30 botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-surface botanical:bg-botanical-mist p-5 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3
+                  id="doc-import-dest-title"
+                  className="text-sm font-bold text-slate-900 dark:text-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen"
+                >
+                  Import Document
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted truncate mt-0.5">
+                  {pendingDocImport.fileName}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={importingDocBusy}
+                aria-label="Cancel document import"
+                onClick={() => setPendingDocImport(null)}
+                className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer disabled:opacity-40"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-300 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen leading-relaxed">
+              Choose whether to insert this file into your open note or create a new note titled{' '}
+              <span className="font-semibold">"{pendingDocImport.derivedTitle}"</span>.
+            </p>
+
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                data-testid="doc-import-same-note"
+                disabled={importingDocBusy}
+                onClick={() => void handleConfirmDocImport('current')}
+                className="w-full px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/30 botanical:border-botanical-sage text-slate-800 dark:text-slate-100 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer disabled:opacity-40"
+              >
+                Import into Same Note
+              </button>
+              <button
+                type="button"
+                data-testid="doc-import-new-note"
+                disabled={importingDocBusy}
+                onClick={() => void handleConfirmDocImport('new')}
+                className="w-full px-3.5 py-2 text-xs font-semibold rounded-lg bg-teal-600 text-white hover:bg-teal-700 amethyst:bg-amethyst-bright amethyst:text-white amethyst:hover:bg-amethyst-royal tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream tiramisu:hover:bg-tiramisu-cocoa aurora:bg-aurora-glow aurora:text-aurora-abyss aurora:hover:bg-aurora-lime blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate lavender:bg-lavender-royal lavender:text-white lavender:hover:bg-lavender-plum velvet:bg-velvet-copper velvet:text-velvet-deep velvet:hover:bg-velvet-mustard botanical:bg-botanical-forest botanical:text-white botanical:hover:bg-botanical-evergreen cursor-pointer disabled:opacity-40"
+              >
+                Import as New Note ({pendingDocImport.derivedTitle})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* PDF Import Modal */}
       {showPdfImportModal && (
         <PdfImportModal
           target="notes"
           initialFile={pendingPdfFile}
           defaultNotePageBreaks={note?.layoutMode === 'page'}
+          allowNoteDestination={Boolean(note)}
           onConfirm={handlePdfImportConfirm}
           onClose={() => {
             setShowPdfImportModal(false);
