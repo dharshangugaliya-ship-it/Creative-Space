@@ -137,3 +137,22 @@ test('whiteboard world coordinates remain invariant when split container resizes
   assert.ok(Math.abs(recovered.x - worldObject.x) < 1e-9);
   assert.ok(Math.abs(recovered.y - worldObject.y) < 1e-9);
 });
+
+test('planBlockPagination handles consecutive manual pageBreaks and oversized multi-page blocks', () => {
+  const metrics = getPageMetrics(baseConfig);
+  const blocks = [
+    { id: 'b1', height: 40, marginBottom: 8 },
+    { id: 'brk1', height: 0, isPageBreak: true },
+    { id: 'brk2', height: 0, isPageBreak: true },
+    { id: 'tall', height: metrics.usableHeight + 180, marginBottom: 12 },
+    { id: 'after', height: 50, marginBottom: 8 },
+  ];
+
+  const result = planBlockPagination(blocks, metrics);
+  assert.equal(result.placements[0].pageIndex, 0);
+  assert.equal(result.placements[3].pageIndex, 2);
+  assert.equal(result.placements[3].y, getPagePrintableStart(2, metrics));
+  assert.ok(result.pageCount >= 4);
+  assert.ok(result.placements[4].pageIndex >= 3);
+});
+

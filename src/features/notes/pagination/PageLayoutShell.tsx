@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import { Plus, Trash2 } from 'lucide-react';
 import { isDarkHexColor } from '../../../shared/constants/colors';
@@ -47,6 +47,16 @@ const CONTINUOUS_WIDTH_CLASS = {
 
 const clampPageZoom = (z: number) => Math.min(2, Math.max(0.5, z));
 
+const noteScrollMemory = new Map<string, number>();
+
+function rememberScrollPosition(key: string, top: number): void {
+  if (noteScrollMemory.size > 120) {
+    const oldestKey = noteScrollMemory.keys().next().value;
+    if (oldestKey !== undefined) noteScrollMemory.delete(oldestKey);
+  }
+  noteScrollMemory.set(key, top);
+}
+
 export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
   noteId,
   editor,
@@ -71,9 +81,9 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
   const zoomRef = useRef(zoom);
   const onZoomChangeRef = useRef(onZoomChange);
   const gestureBaseZoomRef = useRef(zoom);
-  const scrollMemoryRef = useRef<Map<string, number>>(new Map());
   const prevNoteIdRef = useRef<string>(noteId);
   const prevLayoutRef = useRef<NoteLayoutMode>(layoutMode);
+  const initialMountRef = useRef(true);
 
   const [pageCount, setPageCount] = useState(1);
   const [pageSpans, setPageSpans] = useState<PageSpanInfo[]>([]);
@@ -131,18 +141,20 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
     };
   }, []);
 
-  // Scroll restoration when switching notes or layout modes
+  // Scroll restoration when mounting, switching notes, or switching layout modes
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
 
     const noteChanged = prevNoteIdRef.current !== noteId;
     const layoutChanged = prevLayoutRef.current !== layoutMode;
+    const isInitial = initialMountRef.current;
     prevNoteIdRef.current = noteId;
     prevLayoutRef.current = layoutMode;
+    initialMountRef.current = false;
 
-    if (noteChanged || layoutChanged) {
-      const saved = scrollMemoryRef.current.get(`${noteId}:${layoutMode}`) ?? 0;
+    if (isInitial || noteChanged || layoutChanged) {
+      const saved = noteScrollMemory.get(`${noteId}:${layoutMode}`) ?? 0;
       const raf = requestAnimationFrame(() => {
         if (scrollContainerRef.current) {
           scrollContainerRef.current.scrollTop = saved;
@@ -175,18 +187,30 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
     onPagesChangeRef.current?.({ pageCount, pageSpans, currentPage });
   }, [pageCount, pageSpans, currentPage]);
 
-  // Measure continuous mode height when zoomed != 1 so scaled wrapper scrollHeight stays accurate
+  // Measure continuous mode height accurately across zoom, font/lineSpacing, edits, and async image loads
   useEffect(() => {
     if (isPage || !contentRef.current) return;
     const el = contentRef.current;
     const updateH = () => {
-      setContinuousContentH(Math.max(240, el.scrollHeight));
+      const measured = Math.max(240, el.scrollHeight, el.offsetHeight);
+      setContinuousContentH(measured);
     };
     updateH();
+    const raf = requestAnimationFrame(updateH);
     const ro = new ResizeObserver(updateH);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [isPage, noteId, lineSpacing, pageConfig.continuousWidth]);
+    if (el.firstElementChild) {
+      ro.observe(el.firstElementChild);
+    }
+    el.addEventListener('load', updateH, true);
+    editor?.on('update', updateH);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      el.removeEventListener('load', updateH, true);
+      editor?.off('update', updateH);
+    };
+  }, [isPage, noteId, lineSpacing, pageConfig.continuousWidth, zoom, editor]);
 
   // Live automatic pagination engine in Page Mode
   const measurePassCountRef = useRef(0);
@@ -206,7 +230,7 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
         setCurrentPage((prev) => Math.max(1, Math.min(res.pageCount, prev)));
       }
 
-      if (res.changed && measurePassCountRef.current < 2) {
+      if (res.changed && measurePassCountRef.current < 5) {
         measurePassCountRef.current += 1;
         rafMeasureRef.current = requestAnimationFrame(() => {
           runPaginationNow();
@@ -252,7 +276,7 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
         if (!el) return;
         el.scrollTop = savedTop;
         el.scrollLeft = savedLeft;
-        scrollMemoryRef.current.set(`${noteId}:${layoutMode}`, savedTop);
+        rememberScrollPosition(`${noteId}:${layoutMode}`, savedTop);
       };
 
       restoreScroll();
@@ -269,7 +293,7 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
     };
   }, [preserveViewportDuringRef, runPaginationNow, noteId, layoutMode]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!editor) return;
     if (layoutMode !== 'page') {
       clearPaginationDecorations(editor);
@@ -280,7 +304,7 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
       return;
     }
 
-    schedulePagination();
+    runPaginationNow();
 
     const onUpdate = () => schedulePagination();
     const onSelectionUpdate = () => {
@@ -331,11 +355,11 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
       }
       document.fonts?.removeEventListener?.('loadingdone', onFontsDone);
     };
-  }, [editor, layoutMode, metrics, zoom, lineSpacing, noteId, schedulePagination]);
+  }, [editor, layoutMode, metrics, zoom, lineSpacing, noteId, runPaginationNow, schedulePagination]);
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
-    scrollMemoryRef.current.set(`${noteId}:${layoutMode}`, el.scrollTop);
+    rememberScrollPosition(`${noteId}:${layoutMode}`, el.scrollTop);
     if (isPage && !suppressSelectionPageSyncRef.current) {
       const centerUnscaledY = (el.scrollTop + el.clientHeight * 0.3) / Math.max(0.25, zoom);
       const idx = getPageIndexForY(centerUnscaledY, metrics, pageCountRef.current);
@@ -411,8 +435,8 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
       style={!isPage && customBg ? { backgroundColor: customBg } : undefined}
       className={
         isPage
-          ? 'flex-1 min-h-0 min-w-0 overflow-auto [overflow-anchor:none] bg-slate-200/75 dark:bg-slate-900/90 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone aurora:bg-aurora-abyss blush:bg-blush-soft linen:bg-linen-sand lavender:bg-lavender-mist velvet:bg-velvet-deep botanical:bg-botanical-seafoam py-8 px-6 cursor-text'
-          : 'flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden bg-white dark:bg-slate-950 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-cream aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-botanical-mist px-6 sm:px-12 pt-8 cursor-text transition-colors'
+          ? 'flex-1 min-h-0 min-w-0 overflow-auto [overflow-anchor:none] bg-slate-200 dark:bg-slate-900 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone aurora:bg-aurora-abyss blush:bg-blush-soft linen:bg-linen-sand lavender:bg-lavender-mist velvet:bg-velvet-deep botanical:bg-botanical-seafoam py-8 px-6 cursor-text'
+          : 'flex-1 min-h-0 min-w-0 overflow-auto bg-white dark:bg-slate-950 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-cream aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-botanical-mist px-6 sm:px-12 pt-8 pb-28 cursor-text transition-colors'
       }
     >
       <div
@@ -424,11 +448,11 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
               }
             : zoom !== 1
             ? {
-                minHeight: `${Math.max(240, continuousContentH * zoom + 112)}px`,
+                height: `${Math.max(240, continuousContentH * zoom)}px`,
               }
             : undefined
         }
-        className={isPage ? 'mx-auto relative shrink-0' : 'w-full pb-28'}
+        className={isPage ? 'mx-auto relative shrink-0' : 'w-full relative'}
       >
         <div
           style={
@@ -441,6 +465,9 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
                 }
               : zoom !== 1
               ? {
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
                   width: `${100 / zoom}%`,
                   transform: `scale(${zoom})`,
                   transformOrigin: 'top left',
@@ -541,26 +568,31 @@ export const PageLayoutShell: React.FC<PageLayoutShellProps> = ({
                       </div>
                     </div>
 
-                    {/* Subtle Insert Page Button in Inter-page Gap */}
-                    {idx < pageCount - 1 && onAddPageAfter && (
+                    {/* Crisp Inter-Page Gap Separator & Insert Page Button */}
+                    {idx < pageCount - 1 && (
                       <div
                         style={{
-                          top: `${(idx + 1) * metrics.pageHeight + idx * PAGE_GAP_PX + 2}px`,
+                          top: `${(idx + 1) * metrics.pageHeight + idx * PAGE_GAP_PX}px`,
+                          height: `${PAGE_GAP_PX}px`,
                         }}
-                        className="absolute left-1/2 -translate-x-1/2 z-20 pointer-events-auto opacity-0 hover:opacity-100 focus-within:opacity-100 transition-opacity"
+                        className="absolute left-0 right-0 z-10 pointer-events-none bg-slate-200 dark:bg-slate-900 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone aurora:bg-aurora-abyss blush:bg-blush-soft linen:bg-linen-sand lavender:bg-lavender-mist velvet:bg-velvet-deep botanical:bg-botanical-seafoam flex items-center justify-center"
                       >
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onAddPageAfter(idx);
-                          }}
-                          aria-label={`Insert new page after page ${pageNum}`}
-                          className="flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-medium rounded-full border border-slate-300 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 text-slate-600 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-300 hover:border-teal-500 shadow-sm cursor-pointer"
-                        >
-                          <Plus className="w-3 h-3" />
-                          <span>Insert Page</span>
-                        </button>
+                        {onAddPageAfter && (
+                          <div className="z-20 pointer-events-auto opacity-0 hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onAddPageAfter(idx);
+                              }}
+                              aria-label={`Insert new page after page ${pageNum}`}
+                              className="flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-medium rounded-full border border-slate-300 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 text-slate-600 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-300 hover:border-teal-500 shadow-sm cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" />
+                              <span>Insert Page</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )}
                   </React.Fragment>

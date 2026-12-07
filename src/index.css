@@ -135,6 +135,36 @@
   overflow-x: auto;
 }
 
+/* Continuous Mode clean document flow */
+[data-layout-mode="continuous"] .tiptap-editor-root .ProseMirror {
+  min-height: 60vh;
+  padding-bottom: 2rem;
+}
+
+[data-layout-mode="continuous"] .tiptap-editor-root .ProseMirror > h1:first-child,
+[data-layout-mode="continuous"] .tiptap-editor-root .ProseMirror > h2:first-child,
+[data-layout-mode="continuous"] .tiptap-editor-root .ProseMirror > h3:first-child {
+  margin-top: 0;
+}
+
+[data-layout-mode="continuous"] .tiptap-editor-root .ProseMirror li {
+  margin-bottom: 0.25rem;
+}
+
+[data-layout-mode="continuous"] .tiptap-editor-root .ProseMirror li > ul,
+[data-layout-mode="continuous"] .tiptap-editor-root .ProseMirror li > ol {
+  margin-top: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+
+[data-layout-mode="continuous"] .tiptap-editor-root .ProseMirror img {
+  display: block;
+}
+
+[data-layout-mode="continuous"] .tiptap-editor-root .ProseMirror [data-node-view-wrapper] {
+  max-width: 100%;
+}
+
 /* Page Mode deterministic spacing (eliminates margin collapsing & horizontal overflow) */
 [data-layout-mode="page"] .tiptap-editor-root .ProseMirror h1 {
   margin-top: 0;
@@ -166,9 +196,14 @@
   padding-top: 0;
 }
 
-[data-layout-mode="page"] .tiptap-editor-root .ProseMirror p,
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror p {
+  margin-top: 0;
+  margin-bottom: 0.65rem;
+}
+
 [data-layout-mode="page"] .tiptap-editor-root .ProseMirror ul,
 [data-layout-mode="page"] .tiptap-editor-root .ProseMirror ol {
+  display: flow-root;
   margin-top: 0;
   margin-bottom: 0.65rem;
 }
@@ -181,9 +216,21 @@
 
 [data-layout-mode="page"] .tiptap-editor-root .ProseMirror blockquote,
 [data-layout-mode="page"] .tiptap-editor-root .ProseMirror pre,
-[data-layout-mode="page"] .tiptap-editor-root .ProseMirror table {
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror .tableWrapper {
   margin-top: 0;
   margin-bottom: 0.85rem;
+}
+
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror table {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror tr.pagination-spacer-row td {
+  padding: 0;
+  border-left: 0;
+  border-right: 0;
+  background: transparent;
 }
 
 [data-layout-mode="page"] .tiptap-editor-root .ProseMirror pre {

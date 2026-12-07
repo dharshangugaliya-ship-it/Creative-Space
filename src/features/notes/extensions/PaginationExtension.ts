@@ -9,7 +9,7 @@ import {
 } from '../pagination/pagination-engine';
 
 export interface SpacerSpec {
-  kind: 'widget' | 'li-margin' | 'inline-widget';
+  kind: 'widget' | 'li-margin' | 'inline-widget' | 'table-row-widget';
   pos: number;
   amount: number;
 }
@@ -44,6 +44,26 @@ function createSpacerElement(heightPx: number, inline: boolean): HTMLElement {
   return el;
 }
 
+function createTableSpacerRowElement(heightPx: number): HTMLElement {
+  const tr = document.createElement('tr');
+  tr.setAttribute('data-pagination-spacer', 'true');
+  tr.setAttribute('contenteditable', 'false');
+  tr.setAttribute('aria-hidden', 'true');
+  tr.className = 'pagination-spacer-row';
+
+  const td = document.createElement('td');
+  td.setAttribute('colspan', '99');
+  td.style.height = `${Math.max(0, Math.round(heightPx))}px`;
+  td.style.padding = '0';
+  td.style.borderLeft = '0';
+  td.style.borderRight = '0';
+  td.style.background = 'transparent';
+  td.style.pointerEvents = 'none';
+  td.style.userSelect = 'none';
+  tr.appendChild(td);
+  return tr;
+}
+
 function specsAreEquivalent(a: SpacerSpec[], b: SpacerSpec[]): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
@@ -64,7 +84,11 @@ function sumOldPushAt(specs: SpacerSpec[], pos: number, inclusiveLiMargin: boole
     if (s.pos < pos) {
       sum += s.amount;
     } else if (s.pos === pos) {
-      if (s.kind === 'widget' || s.kind === 'inline-widget') {
+      if (
+        s.kind === 'widget' ||
+        s.kind === 'inline-widget' ||
+        s.kind === 'table-row-widget'
+      ) {
         sum += s.amount;
       } else if (inclusiveLiMargin && s.kind === 'li-margin') {
         sum += s.amount;
@@ -76,12 +100,17 @@ function sumOldPushAt(specs: SpacerSpec[], pos: number, inclusiveLiMargin: boole
 
 function safeCoordsAtPos(
   view: EditorView,
-  pos: number
+  pos: number,
+  side: number = 1
 ): { top: number; bottom: number; left: number; right: number } | null {
   try {
-    return view.coordsAtPos(pos);
+    return view.coordsAtPos(pos, side);
   } catch {
-    return null;
+    try {
+      return view.coordsAtPos(pos);
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -145,8 +174,9 @@ export function clearPaginationDecorations(editor: Editor): void {
 
 /**
  * Measures the live ProseMirror DOM inside `contentContainer`, calculates page breaks,
- * pushes overflowing blocks/list-items/paragraph-lines onto subsequent pages via non-destructive
- * ProseMirror decorations, and returns pageCount + exact ProseMirror ranges for every page.
+ * pushes overflowing blocks/list-items/table-rows/textblock-lines onto subsequent pages via
+ * non-destructive ProseMirror decorations, and returns pageCount + exact ProseMirror ranges
+ * for every page.
  */
 export function applyLivePagination(
   editor: Editor,
@@ -214,6 +244,180 @@ export function applyLivePagination(
     return true;
   };
 
+  const pushWholeBlock = (blockPos: number, currentCandidateTop: number): number => {
+    currentPage += 1;
+    maxPageIndex = Math.max(maxPageIndex, currentPage);
+    const nextStart = getPagePrintableStart(currentPage, metrics);
+    const delta = Math.max(0, nextStart - currentCandidateTop);
+    if (delta >= 1) {
+      newSpecs.push({ kind: 'widget', pos: blockPos, amount: delta });
+      decorations.push(
+        Decoration.widget(blockPos, () => createSpacerElement(delta, false), {
+          side: -1,
+          ignoreSelection: true,
+        })
+      );
+      newPushTotal += delta;
+      return nextStart;
+    }
+    return Math.max(currentCandidateTop, nextStart);
+  };
+
+  const splitTextblockAcrossPages = (
+    textNode: NonNullable<typeof doc.firstChild>,
+    blockPos: number,
+    blockEnd: number,
+    initialCandidateTop: number,
+    blockHeight: number,
+    trackerAnchorStartPos: number,
+    trackerAnchorEndPos: number
+  ) => {
+    let candidateTop = initialCandidateTop;
+    const contentStart = blockPos + 1;
+    const contentEnd = blockPos + textNode.nodeSize - 1;
+    let searchFrom = contentStart;
+    let inlinePushInsideNode = 0;
+
+    const getCandidatePosMetrics = (p: number) => {
+      const side = p >= contentEnd ? -1 : 1;
+      const coords = safeCoordsAtPos(view, p, side);
+      if (!coords) return null;
+      const oldPushAtP = sumOldPushAt(oldSpecs, p, true);
+      const currentPushAtP = newPushTotal + inlinePushInsideNode;
+      return {
+        top: (coords.top - containerRect.top) / safeZoom - oldPushAtP + currentPushAtP,
+        bottom: (coords.bottom - containerRect.top) / safeZoom - oldPushAtP + currentPushAtP,
+      };
+    };
+
+    let activePage = currentPage;
+    const activeTracker = ensurePageTracker(activePage);
+    activeTracker.fromPos = Math.min(activeTracker.fromPos, trackerAnchorStartPos);
+    activeTracker.hasAnyNode = true;
+    if (isNodeNonEmpty(textNode)) activeTracker.hasNonEmptyNode = true;
+    let didSplit = false;
+
+    let safetyGuard = 0;
+    while (searchFrom < contentEnd && safetyGuard < 48) {
+      safetyGuard += 1;
+      const pageStart = getPagePrintableStart(currentPage, metrics);
+      const curSafeEnd = getPagePrintableEnd(currentPage, metrics) - 6;
+      const endMetric = getCandidatePosMetrics(contentEnd);
+      if (!endMetric || endMetric.bottom <= curSafeEnd) {
+        cursorMinY = Math.max(cursorMinY, endMetric ? endMetric.bottom : candidateTop + blockHeight);
+        break;
+      }
+
+      // Binary search for first pos whose bottom > curSafeEnd
+      let lo = searchFrom;
+      let hi = contentEnd;
+      let overflowPos = contentEnd;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const m = getCandidatePosMetrics(mid);
+        if (!m) {
+          lo = mid + 1;
+          continue;
+        }
+        if (m.bottom > curSafeEnd) {
+          overflowPos = mid;
+          hi = mid - 1;
+        } else {
+          lo = mid + 1;
+        }
+      }
+
+      const overflowMetric = getCandidatePosMetrics(overflowPos);
+      if (!overflowMetric) break;
+
+      // Find the start of the overflowing visual line
+      let lineLo = searchFrom;
+      let lineHi = overflowPos;
+      let lineStartPos = overflowPos;
+      while (lineLo <= lineHi) {
+        const mid = (lineLo + lineHi) >> 1;
+        const m = getCandidatePosMetrics(mid);
+        if (!m) {
+          lineLo = mid + 1;
+          continue;
+        }
+        if (Math.abs(m.top - overflowMetric.top) < 4) {
+          lineStartPos = mid;
+          lineHi = mid - 1;
+        } else {
+          lineLo = mid + 1;
+        }
+      }
+
+      if (lineStartPos <= searchFrom) {
+        if (searchFrom === contentStart && candidateTop > pageStart + 2) {
+          candidateTop = pushWholeBlock(blockPos, candidateTop);
+          activePage = currentPage;
+          const nextTracker = ensurePageTracker(currentPage);
+          nextTracker.fromPos = Math.min(nextTracker.fromPos, trackerAnchorStartPos);
+          nextTracker.hasAnyNode = true;
+          if (isNodeNonEmpty(textNode)) nextTracker.hasNonEmptyNode = true;
+          continue;
+        }
+        break;
+      }
+
+      const prevMetric = getCandidatePosMetrics(Math.max(searchFrom, lineStartPos - 1));
+      const lineStartMetric = getCandidatePosMetrics(lineStartPos) ?? overflowMetric;
+      const lineBoxBoundary =
+        prevMetric && prevMetric.bottom < lineStartMetric.top + 2
+          ? (prevMetric.bottom + lineStartMetric.top) / 2
+          : lineStartMetric.top;
+
+      // Record exact end position on the page we are leaving
+      const leftTracker = ensurePageTracker(activePage);
+      leftTracker.toPos = didSplit
+        ? Math.max(leftTracker.toPos, lineStartPos)
+        : lineStartPos;
+
+      currentPage += 1;
+      maxPageIndex = Math.max(maxPageIndex, currentPage);
+      const nextStart = getPagePrintableStart(currentPage, metrics);
+      const inlineGap = Math.max(4, nextStart - lineBoxBoundary);
+
+      newSpecs.push({ kind: 'inline-widget', pos: lineStartPos, amount: inlineGap });
+      decorations.push(
+        Decoration.widget(lineStartPos, () => createSpacerElement(inlineGap, true), {
+          side: -1,
+          ignoreSelection: true,
+        })
+      );
+      inlinePushInsideNode += inlineGap;
+      didSplit = true;
+
+      activePage = currentPage;
+      const contTracker = ensurePageTracker(currentPage);
+      contTracker.fromPos = Math.min(contTracker.fromPos, lineStartPos);
+      contTracker.hasAnyNode = true;
+      if (isNodeNonEmpty(textNode)) contTracker.hasNonEmptyNode = true;
+
+      searchFrom = lineStartPos;
+    }
+
+    newPushTotal += inlinePushInsideNode;
+    const finalEnd = getCandidatePosMetrics(contentEnd);
+    const tailY = finalEnd ? finalEnd.bottom : candidateTop + blockHeight;
+    while (tailY > getPagePrintableEnd(currentPage, metrics) + 2 && blockHeight > metrics.usableHeight) {
+      currentPage += 1;
+      maxPageIndex = Math.max(maxPageIndex, currentPage);
+      const extraTracker = ensurePageTracker(currentPage);
+      extraTracker.fromPos = Math.min(extraTracker.fromPos, blockPos);
+      extraTracker.toPos = Math.max(extraTracker.toPos, trackerAnchorEndPos);
+      extraTracker.hasAnyNode = true;
+      if (isNodeNonEmpty(textNode)) extraTracker.hasNonEmptyNode = true;
+      if (currentPage > 200) break;
+    }
+
+    const finalTracker = ensurePageTracker(activePage);
+    finalTracker.toPos = Math.max(finalTracker.toPos, didSplit ? contentEnd : trackerAnchorEndPos);
+    cursorMinY = Math.max(cursorMinY, tailY);
+  };
+
   doc.forEach((node, offset) => {
     const nodePos = offset;
     const nodeEnd = offset + node.nodeSize;
@@ -234,7 +438,7 @@ export function applyLivePagination(
     const el = domNode instanceof HTMLElement ? domNode : null;
     if (!el) return;
 
-    // 2. Lists (<ul>, <ol>, taskList): paginate per <li> so long lists flow across pages cleanly
+    // 2. Lists (<ul>, <ol>, taskList): paginate per <li>; push parent list for li #0 to avoid CSS margin collapse
     if (
       node.type.name === 'bulletList' ||
       node.type.name === 'orderedList' ||
@@ -244,19 +448,52 @@ export function applyLivePagination(
       const listOldPush = sumOldPushAt(oldSpecs, nodePos, false);
       const listNaturalTop = (listRect.top - containerRect.top) / safeZoom - listOldPush;
       let listCandidateTop = listNaturalTop + newPushTotal;
+      let listTopWidgetAmount = 0;
 
-      // Check if an explicit pageBreak precedes this list and requires pushing the whole list down
       if (listCandidateTop < cursorMinY - 1) {
-        const gap = cursorMinY - listCandidateTop;
-        newSpecs.push({ kind: 'widget', pos: nodePos, amount: gap });
+        listTopWidgetAmount += cursorMinY - listCandidateTop;
+        newPushTotal += listTopWidgetAmount;
+        listCandidateTop = cursorMinY;
+      }
+
+      // Check whether the very first list item overflows the current page; if so, push the whole list
+      if (node.childCount > 0) {
+        const firstLiOffset = 0;
+        const firstLiPos = nodePos + 1 + firstLiOffset;
+        const firstLiDom = view.nodeDOM(firstLiPos);
+        const firstLiEl = firstLiDom instanceof HTMLElement ? firstLiDom : null;
+        if (firstLiEl) {
+          const firstRect = firstLiEl.getBoundingClientRect();
+          const firstOldPush = sumOldPushAt(oldSpecs, firstLiPos, true);
+          const firstNaturalTop = (firstRect.top - containerRect.top) / safeZoom - firstOldPush;
+          const firstHeight = firstRect.height / safeZoom;
+          let firstCandidateTop = Math.max(cursorMinY, firstNaturalTop + newPushTotal);
+          const pageStart = getPagePrintableStart(currentPage, metrics);
+          const safeEnd = getPagePrintableEnd(currentPage, metrics) - 6;
+
+          if (firstCandidateTop > pageStart + 2 && firstCandidateTop + firstHeight > safeEnd) {
+            currentPage += 1;
+            maxPageIndex = Math.max(maxPageIndex, currentPage);
+            const nextStart = getPagePrintableStart(currentPage, metrics);
+            const delta = Math.max(0, nextStart - firstCandidateTop);
+            if (delta >= 1) {
+              listTopWidgetAmount += delta;
+              newPushTotal += delta;
+              firstCandidateTop = nextStart;
+              cursorMinY = Math.max(cursorMinY, nextStart);
+            }
+          }
+        }
+      }
+
+      if (listTopWidgetAmount >= 1) {
+        newSpecs.push({ kind: 'widget', pos: nodePos, amount: listTopWidgetAmount });
         decorations.push(
-          Decoration.widget(nodePos, () => createSpacerElement(gap, false), {
+          Decoration.widget(nodePos, () => createSpacerElement(listTopWidgetAmount, false), {
             side: -1,
             ignoreSelection: true,
           })
         );
-        newPushTotal += gap;
-        listCandidateTop = cursorMinY;
       }
 
       const startPageForList = currentPage;
@@ -276,10 +513,10 @@ export function applyLivePagination(
           liCandidateTop = cursorMinY;
         }
 
-        const safeEnd = getPagePrintableEnd(currentPage, metrics) - 4;
+        const safeEnd = getPagePrintableEnd(currentPage, metrics) - 6;
         const pageStart = getPagePrintableStart(currentPage, metrics);
 
-        if (liCandidateTop > pageStart + 2 && liCandidateTop + liHeight > safeEnd) {
+        if (liOffset > 0 && liCandidateTop > pageStart + 2 && liCandidateTop + liHeight > safeEnd) {
           currentPage += 1;
           maxPageIndex = Math.max(maxPageIndex, currentPage);
           const nextStart = getPagePrintableStart(currentPage, metrics);
@@ -294,14 +531,34 @@ export function applyLivePagination(
             newPushTotal += delta;
             liCandidateTop = nextStart;
           }
-          cursorMinY = Math.max(cursorMinY, liCandidateTop + liHeight);
-        } else {
-          cursorMinY = Math.max(cursorMinY, liCandidateTop + liHeight);
         }
 
+        const liEndY = liCandidateTop + liHeight;
+        while (
+          liEndY > getPagePrintableEnd(currentPage, metrics) + 2 &&
+          liHeight > metrics.usableHeight
+        ) {
+          currentPage += 1;
+          maxPageIndex = Math.max(maxPageIndex, currentPage);
+          const overflowSpan = ensurePageTracker(currentPage);
+          overflowSpan.fromPos = Math.min(overflowSpan.fromPos, liPos);
+          overflowSpan.toPos = Math.max(overflowSpan.toPos, liPos + liNode.nodeSize);
+          overflowSpan.hasAnyNode = true;
+          overflowSpan.hasNonEmptyNode = true;
+          if (currentPage > 200) break;
+        }
+
+        cursorMinY = Math.max(cursorMinY, liEndY);
+
         const t = ensurePageTracker(currentPage);
-        t.fromPos = Math.min(t.fromPos, currentPage === startPageForList && liOffset === 0 ? nodePos : liPos);
-        t.toPos = Math.max(t.toPos, currentPage === startPageForList ? nodeEnd : liPos + liNode.nodeSize);
+        t.fromPos = Math.min(
+          t.fromPos,
+          currentPage === startPageForList && liOffset === 0 ? nodePos : liPos
+        );
+        t.toPos = Math.max(
+          t.toPos,
+          currentPage === startPageForList ? nodeEnd : liPos + liNode.nodeSize
+        );
         t.hasAnyNode = true;
         t.hasNonEmptyNode = true;
       });
@@ -330,178 +587,162 @@ export function applyLivePagination(
     }
 
     const pageStart = getPagePrintableStart(currentPage, metrics);
-    const safeEnd = getPagePrintableEnd(currentPage, metrics) - 4;
+    const safeEnd = getPagePrintableEnd(currentPage, metrics) - 6;
 
-    // 3. Paragraph / Blockquote splitting across pages if tall or >= 2 lines fit on current page
+    // 3. Multi-page Tables: push small tables whole, split tall tables row-by-row
+    if (node.type.name === 'table' && height > metrics.usableHeight && node.childCount > 1) {
+      const startPageForTable = currentPage;
+      node.forEach((rowNode, rowOffset) => {
+        const rowPos = nodePos + 1 + rowOffset;
+        const rowDom = view.nodeDOM(rowPos);
+        const rowEl = rowDom instanceof HTMLElement ? rowDom : null;
+        if (!rowEl) return;
+
+        const rowRect = rowEl.getBoundingClientRect();
+        const rowOldPush = sumOldPushAt(oldSpecs, rowPos, true);
+        const rowNaturalTop = (rowRect.top - containerRect.top) / safeZoom - rowOldPush;
+        const rowHeight = rowRect.height / safeZoom;
+        let rowCandidateTop = Math.max(cursorMinY, rowNaturalTop + newPushTotal);
+
+        const curPageStart = getPagePrintableStart(currentPage, metrics);
+        const curSafeEnd = getPagePrintableEnd(currentPage, metrics) - 6;
+
+        if (
+          rowOffset > 0 &&
+          rowCandidateTop > curPageStart + 2 &&
+          rowCandidateTop + rowHeight > curSafeEnd
+        ) {
+          currentPage += 1;
+          maxPageIndex = Math.max(maxPageIndex, currentPage);
+          const nextStart = getPagePrintableStart(currentPage, metrics);
+          const delta = Math.max(0, nextStart - rowCandidateTop);
+          if (delta >= 1) {
+            newSpecs.push({ kind: 'table-row-widget', pos: rowPos, amount: delta });
+            decorations.push(
+              Decoration.widget(rowPos, () => createTableSpacerRowElement(delta), {
+                side: -1,
+                ignoreSelection: true,
+              })
+            );
+            newPushTotal += delta;
+            rowCandidateTop = nextStart;
+          }
+        }
+
+        const rowEndY = rowCandidateTop + rowHeight;
+        while (
+          rowEndY > getPagePrintableEnd(currentPage, metrics) + 2 &&
+          rowHeight > metrics.usableHeight
+        ) {
+          currentPage += 1;
+          maxPageIndex = Math.max(maxPageIndex, currentPage);
+          if (currentPage > 200) break;
+        }
+        cursorMinY = Math.max(cursorMinY, rowEndY);
+
+        const t = ensurePageTracker(currentPage);
+        t.fromPos = Math.min(
+          t.fromPos,
+          currentPage === startPageForTable && rowOffset === 0 ? nodePos : rowPos
+        );
+        t.toPos = Math.max(
+          t.toPos,
+          currentPage === startPageForTable ? nodeEnd : rowPos + rowNode.nodeSize
+        );
+        t.hasAnyNode = true;
+        t.hasNonEmptyNode = true;
+      });
+      return;
+    }
+
+    // 4. Multi-page Blockquotes: split child-by-child across pages when taller than one page
+    if (node.type.name === 'blockquote' && height > metrics.usableHeight && node.childCount > 1) {
+      const startPageForQuote = currentPage;
+      node.forEach((childNode, childOffset) => {
+        const childPos = nodePos + 1 + childOffset;
+        const childDom = view.nodeDOM(childPos);
+        const childEl = childDom instanceof HTMLElement ? childDom : null;
+        if (!childEl) return;
+
+        const childRect = childEl.getBoundingClientRect();
+        const childOldPush = sumOldPushAt(oldSpecs, childPos, false);
+        const childNaturalTop = (childRect.top - containerRect.top) / safeZoom - childOldPush;
+        const childHeight = childRect.height / safeZoom;
+        let childCandidateTop = Math.max(cursorMinY, childNaturalTop + newPushTotal);
+
+        const curPageStart = getPagePrintableStart(currentPage, metrics);
+        const curSafeEnd = getPagePrintableEnd(currentPage, metrics) - 6;
+
+        if (childNode.type.name === 'paragraph' && childCandidateTop + childHeight > curSafeEnd && childNode.content.size > 0) {
+          const avail = curSafeEnd - childCandidateTop;
+          if (childHeight > metrics.usableHeight || (avail >= 42 && childHeight > avail)) {
+            splitTextblockAcrossPages(
+              childNode,
+              childPos,
+              childPos + childNode.nodeSize,
+              childCandidateTop,
+              childHeight,
+              currentPage === startPageForQuote && childOffset === 0 ? nodePos : childPos,
+              childPos + childNode.nodeSize
+            );
+            return;
+          }
+        }
+
+        if (
+          childOffset > 0 &&
+          childCandidateTop > curPageStart + 2 &&
+          childCandidateTop + childHeight > curSafeEnd
+        ) {
+          childCandidateTop = pushWholeBlock(childPos, childCandidateTop);
+        }
+
+        cursorMinY = Math.max(cursorMinY, childCandidateTop + childHeight);
+        const t = ensurePageTracker(currentPage);
+        t.fromPos = Math.min(
+          t.fromPos,
+          currentPage === startPageForQuote && childOffset === 0 ? nodePos : childPos
+        );
+        t.toPos = Math.max(
+          t.toPos,
+          currentPage === startPageForQuote ? nodeEnd : childPos + childNode.nodeSize
+        );
+        t.hasAnyNode = true;
+        t.hasNonEmptyNode = true;
+      });
+      return;
+    }
+
+    // 5. Paragraph / CodeBlock splitting across pages if tall or >= 2 lines fit on current page
     if (
-      (node.type.name === 'paragraph' || node.type.name === 'blockquote') &&
+      (node.type.name === 'paragraph' || node.type.name === 'codeBlock') &&
       candidateTop + height > safeEnd &&
       node.content.size > 0
     ) {
       const availableOnPage = safeEnd - candidateTop;
       const shouldSplitInline =
-        node.type.name === 'paragraph' &&
-        (height > metrics.usableHeight || (availableOnPage >= 42 && height > availableOnPage));
+        height > metrics.usableHeight || (availableOnPage >= 42 && height > availableOnPage);
 
       if (shouldSplitInline) {
-        const contentStart = nodePos + 1;
-        const contentEnd = nodePos + node.nodeSize - 1;
-        let searchFrom = contentStart;
-        let inlinePushInsideNode = 0;
-
-        const getCandidatePosMetrics = (p: number) => {
-          const coords = safeCoordsAtPos(view, p);
-          if (!coords) return null;
-          const oldPushAtP = sumOldPushAt(oldSpecs, p, true);
-          const currentPushAtP = newPushTotal + inlinePushInsideNode;
-          return {
-            top: (coords.top - containerRect.top) / safeZoom - oldPushAtP + currentPushAtP,
-            bottom: (coords.bottom - containerRect.top) / safeZoom - oldPushAtP + currentPushAtP,
-          };
-        };
-
-        const startPageForPara = currentPage;
-        const paraTracker = ensurePageTracker(startPageForPara);
-        paraTracker.fromPos = Math.min(paraTracker.fromPos, nodePos);
-        paraTracker.toPos = Math.max(paraTracker.toPos, nodeEnd);
-        paraTracker.hasAnyNode = true;
-        if (isNodeNonEmpty(node)) paraTracker.hasNonEmptyNode = true;
-
-        let safetyGuard = 0;
-        while (searchFrom < contentEnd && safetyGuard < 32) {
-          safetyGuard += 1;
-          const curSafeEnd = getPagePrintableEnd(currentPage, metrics) - 4;
-          const endMetric = getCandidatePosMetrics(contentEnd);
-          if (!endMetric || endMetric.bottom <= curSafeEnd) {
-            cursorMinY = Math.max(cursorMinY, endMetric ? endMetric.bottom : candidateTop + height);
-            break;
-          }
-
-          // Binary search for first pos whose bottom > curSafeEnd
-          let lo = searchFrom;
-          let hi = contentEnd;
-          let overflowPos = contentEnd;
-          while (lo <= hi) {
-            const mid = (lo + hi) >> 1;
-            const m = getCandidatePosMetrics(mid);
-            if (!m) {
-              lo = mid + 1;
-              continue;
-            }
-            if (m.bottom > curSafeEnd) {
-              overflowPos = mid;
-              hi = mid - 1;
-            } else {
-              lo = mid + 1;
-            }
-          }
-
-          const overflowMetric = getCandidatePosMetrics(overflowPos);
-          if (!overflowMetric) break;
-
-          // Find the start of the overflowing visual line
-          let lineLo = searchFrom;
-          let lineHi = overflowPos;
-          let lineStartPos = overflowPos;
-          while (lineLo <= lineHi) {
-            const mid = (lineLo + lineHi) >> 1;
-            const m = getCandidatePosMetrics(mid);
-            if (!m) {
-              lineLo = mid + 1;
-              continue;
-            }
-            if (Math.abs(m.top - overflowMetric.top) < 4) {
-              lineStartPos = mid;
-              lineHi = mid - 1;
-            } else {
-              lineLo = mid + 1;
-            }
-          }
-
-          if (lineStartPos <= searchFrom) {
-            // Even the first line in this segment overflows -> if at start of node, push whole block
-            if (searchFrom === contentStart && candidateTop > pageStart + 2) {
-              currentPage += 1;
-              maxPageIndex = Math.max(maxPageIndex, currentPage);
-              const nextStart = getPagePrintableStart(currentPage, metrics);
-              const delta = Math.max(0, nextStart - candidateTop);
-              if (delta >= 1) {
-                newSpecs.push({ kind: 'widget', pos: nodePos, amount: delta });
-                decorations.push(
-                  Decoration.widget(nodePos, () => createSpacerElement(delta, false), {
-                    side: -1,
-                    ignoreSelection: true,
-                  })
-                );
-                newPushTotal += delta;
-                candidateTop = nextStart;
-              }
-              searchFrom = contentStart;
-              const nextTracker = ensurePageTracker(currentPage);
-              nextTracker.fromPos = Math.min(nextTracker.fromPos, nodePos);
-              nextTracker.toPos = Math.max(nextTracker.toPos, nodeEnd);
-              nextTracker.hasAnyNode = true;
-              if (isNodeNonEmpty(node)) nextTracker.hasNonEmptyNode = true;
-              continue;
-            }
-            break;
-          }
-
-          const prevMetric = getCandidatePosMetrics(Math.max(searchFrom, lineStartPos - 1));
-          const prevBottom = prevMetric ? prevMetric.bottom : curSafeEnd;
-
-          currentPage += 1;
-          maxPageIndex = Math.max(maxPageIndex, currentPage);
-          const nextStart = getPagePrintableStart(currentPage, metrics);
-          const inlineGap = Math.max(4, nextStart - prevBottom);
-
-          newSpecs.push({ kind: 'inline-widget', pos: lineStartPos, amount: inlineGap });
-          decorations.push(
-            Decoration.widget(lineStartPos, () => createSpacerElement(inlineGap, true), {
-              side: -1,
-              ignoreSelection: true,
-            })
-          );
-          inlinePushInsideNode += inlineGap;
-
-          const contTracker = ensurePageTracker(currentPage);
-          contTracker.fromPos = Math.min(contTracker.fromPos, lineStartPos);
-          contTracker.toPos = Math.max(contTracker.toPos, contentEnd);
-          contTracker.hasAnyNode = true;
-          if (isNodeNonEmpty(node)) contTracker.hasNonEmptyNode = true;
-
-          searchFrom = lineStartPos;
-        }
-
-        newPushTotal += inlinePushInsideNode;
-        const finalEnd = getCandidatePosMetrics(contentEnd);
-        if (finalEnd) {
-          cursorMinY = Math.max(cursorMinY, finalEnd.bottom);
-        }
+        splitTextblockAcrossPages(
+          node,
+          nodePos,
+          nodeEnd,
+          candidateTop,
+          height,
+          nodePos,
+          nodeEnd
+        );
         return;
       }
     }
 
-    // 4. Whole-block move to next page if block crosses bottom boundary and is not already at page top
+    // 6. Whole-block move to next page if block crosses bottom boundary and is not already at page top
     if (candidateTop > pageStart + 2 && candidateTop + height > safeEnd) {
-      currentPage += 1;
-      maxPageIndex = Math.max(maxPageIndex, currentPage);
-      const nextStart = getPagePrintableStart(currentPage, metrics);
-      const delta = Math.max(0, nextStart - candidateTop);
-      if (delta >= 1) {
-        newSpecs.push({ kind: 'widget', pos: nodePos, amount: delta });
-        decorations.push(
-          Decoration.widget(nodePos, () => createSpacerElement(delta, false), {
-            side: -1,
-            ignoreSelection: true,
-          })
-        );
-        newPushTotal += delta;
-        candidateTop = nextStart;
-      }
+      candidateTop = pushWholeBlock(nodePos, candidateTop);
     }
 
-    // Account for blocks that are taller than a single page (e.g. giant table/codeblock)
+    // Account for blocks that are taller than a single page (e.g. oversized single row or container)
     const blockEndY = candidateTop + height;
     while (blockEndY > getPagePrintableEnd(currentPage, metrics) + 2 && height > metrics.usableHeight) {
       currentPage += 1;
