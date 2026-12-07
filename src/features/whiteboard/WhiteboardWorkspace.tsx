@@ -6,6 +6,8 @@ import {
   Diamond,
   Download,
   Eraser,
+  Eye,
+  EyeOff,
   Grid,
   Hand,
   Image as ImageIcon,
@@ -18,6 +20,7 @@ import {
   Plus,
   Redo2,
   Save,
+  SlidersHorizontal,
   Square,
   StickyNote,
   Trash2,
@@ -25,8 +28,9 @@ import {
   Type,
   Undo2,
   Unlock,
+  X,
 } from 'lucide-react';
-import { workspaceApi } from '../../services/api';
+import { isUsingBrowserStorage, workspaceApi } from '../../services/api';
 import { SaveQueueCoordinator, type SaveStatus } from '../../services/save-coordinator';
 import {
   WHITEBOARD_CANVAS_BG_SWATCHES,
@@ -61,7 +65,17 @@ import {
 } from './components/WhiteboardCanvasCore';
 import { WhiteboardExportModal } from './components/WhiteboardExportModal';
 
-export const WhiteboardWorkspace: React.FC = () => {
+export interface WhiteboardWorkspaceProps {
+  isSplitPane?: boolean;
+  shortcutsEnabled?: boolean;
+  onPaneFocus?: () => void;
+}
+
+export const WhiteboardWorkspace: React.FC<WhiteboardWorkspaceProps> = ({
+  isSplitPane = false,
+  shortcutsEnabled = true,
+  onPaneFocus,
+}) => {
   const {
     activeBoardId,
     boards,
@@ -78,6 +92,16 @@ export const WhiteboardWorkspace: React.FC = () => {
   const [tool, setTool] = useState<WhiteboardTool>('select');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showExportModal, setShowExportModal] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(!isSplitPane);
+  const [showTopBar, setShowTopBar] = useState(true);
+  const [showToolDock, setShowToolDock] = useState(true);
+  const [showZoomControls, setShowZoomControls] = useState(true);
+  const [showMinimap, setShowMinimap] = useState(true);
+  const [showPanelsMenu, setShowPanelsMenu] = useState(false);
+  const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({
+    width: 800,
+    height: 600,
+  });
 
   const [toolStyle, setToolStyle] = useState<ActiveToolStyle>({
     stroke: '#0f172a',
@@ -93,9 +117,32 @@ export const WhiteboardWorkspace: React.FC = () => {
   const historyRef = useRef(new HistoryManager(120));
   const boardRef = useRef<WhiteboardDocument | null>(null);
   const imageUploadRef = useRef<HTMLInputElement>(null);
+  const workspaceRootRef = useRef<HTMLDivElement>(null);
   const canvasWrapperRef = useRef<HTMLDivElement>(null);
+  const shortcutsEnabledRef = useRef(shortcutsEnabled);
 
   boardRef.current = board;
+  shortcutsEnabledRef.current = shortcutsEnabled;
+
+  useEffect(() => {
+    setInspectorOpen(!isSplitPane);
+  }, [isSplitPane]);
+
+  useEffect(() => {
+    const wrapper = canvasWrapperRef.current;
+    if (!wrapper) return;
+    const updateSize = () => {
+      const rect = wrapper.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setCanvasSize({ width: rect.width, height: rect.height });
+      }
+    };
+    updateSize();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(wrapper);
+    return () => observer.disconnect();
+  }, [loading, board?.id]);
 
   const saveCoordinatorRef = useRef<SaveQueueCoordinator<WhiteboardDocument> | null>(null);
   if (!saveCoordinatorRef.current) {
@@ -144,20 +191,20 @@ export const WhiteboardWorkspace: React.FC = () => {
     const onBeforeUnload = () => {
       if (coordinator?.hasPending() && boardRef.current) {
         const current = boardRef.current;
+        const checkpointPayload = {
+          documentId: current.id,
+          documentType: 'whiteboard' as const,
+          revision: current.revision,
+          title: current.name,
+          contentJson: JSON.stringify(current),
+        };
+        if (isUsingBrowserStorage()) {
+          void workspaceApi.saveCheckpoint(checkpointPayload);
+          return;
+        }
         navigator.sendBeacon?.(
           '/api/checkpoints',
-          new Blob(
-            [
-              JSON.stringify({
-                documentId: current.id,
-                documentType: 'whiteboard',
-                revision: current.revision,
-                title: current.name,
-                contentJson: JSON.stringify(current),
-              }),
-            ],
-            { type: 'application/json' }
-          )
+          new Blob([JSON.stringify(checkpointPayload)], { type: 'application/json' })
         );
       }
     };
@@ -316,6 +363,17 @@ export const WhiteboardWorkspace: React.FC = () => {
   // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!shortcutsEnabledRef.current) return;
+      const activeEl = document.activeElement;
+      if (
+        activeEl &&
+        activeEl !== document.body &&
+        workspaceRootRef.current &&
+        !workspaceRootRef.current.contains(activeEl)
+      ) {
+        return;
+      }
+
       if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) {
         e.preventDefault();
         const current = boardRef.current;
@@ -570,15 +628,21 @@ export const WhiteboardWorkspace: React.FC = () => {
   ];
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden bg-slate-100 dark:bg-slate-950 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-canvas lavender:bg-lavender-mist velvet:bg-velvet-deep botanical:bg-botanical-mist">
+    <div
+      ref={workspaceRootRef}
+      onPointerDownCapture={onPaneFocus}
+      onFocusCapture={onPaneFocus}
+      className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden bg-slate-100 dark:bg-slate-950 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-canvas lavender:bg-lavender-mist velvet:bg-velvet-deep botanical:bg-botanical-mist"
+    >
       {/* Whiteboard Top Toolbar */}
-      <div className="h-12 px-4 border-b border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white flex items-center justify-between gap-4 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
+      {showTopBar && (
+      <div className="min-h-12 px-3 sm:px-4 py-1.5 border-b border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
           <select
             aria-label="Switch board"
             value={board.id}
             onChange={(e) => openBoard(e.target.value)}
-            className="px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-slate-50 dark:bg-slate-800 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone/60 aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-sand/50 lavender:bg-lavender-mist/70 velvet:bg-velvet-deep botanical:bg-botanical-mist/60 text-slate-800 dark:text-slate-100 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen max-w-44 truncate"
+            className="px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-slate-50 dark:bg-slate-800 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone/60 aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-sand/50 lavender:bg-lavender-mist/70 velvet:bg-velvet-deep botanical:bg-botanical-mist/60 text-slate-800 dark:text-slate-100 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen max-w-36 sm:max-w-44 truncate"
           >
             {boards.map((b) => (
               <option key={b.id} value={b.id}>
@@ -592,20 +656,22 @@ export const WhiteboardWorkspace: React.FC = () => {
             aria-label="Board name"
             value={board.name}
             onChange={(e) => scheduleBoardSave({ ...board, name: e.target.value })}
-            className="px-2 py-1 text-sm font-semibold bg-transparent border border-transparent hover:border-slate-200 dark:hover:border-slate-700 amethyst:hover:border-amethyst-soft/30 tiramisu:hover:border-tiramisu-border aurora:hover:border-aurora-jade/50 blush:hover:border-blush-rose linen:hover:border-linen-taupe/60 lavender:hover:border-lavender-petal velvet:hover:border-velvet-mustard/50 botanical:hover:border-botanical-sage focus:border-blue-600 amethyst:focus:border-amethyst-bright tiramisu:focus:border-tiramisu-coffee aurora:focus:border-aurora-glow blush:focus:border-blush-accent linen:focus:border-linen-ink lavender:focus:border-lavender-plum velvet:focus:border-velvet-copper botanical:focus:border-botanical-forest rounded-md text-slate-900 dark:text-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen focus:outline-none w-56"
+            className={`px-2 py-1 text-sm font-semibold bg-transparent border border-transparent hover:border-slate-200 dark:hover:border-slate-700 amethyst:hover:border-amethyst-soft/30 tiramisu:hover:border-tiramisu-border aurora:hover:border-aurora-jade/50 blush:hover:border-blush-rose linen:hover:border-linen-taupe/60 lavender:hover:border-lavender-petal velvet:hover:border-velvet-mustard/50 botanical:hover:border-botanical-sage focus:border-blue-600 amethyst:focus:border-amethyst-bright tiramisu:focus:border-tiramisu-coffee aurora:focus:border-aurora-glow blush:focus:border-blush-accent linen:focus:border-linen-ink lavender:focus:border-lavender-plum velvet:focus:border-velvet-copper botanical:focus:border-botanical-forest rounded-md text-slate-900 dark:text-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen focus:outline-none min-w-0 ${
+              isSplitPane ? 'w-32 sm:w-40' : 'w-40 sm:w-56'
+            }`}
           />
 
           <button
             type="button"
             onClick={() => void createAndOpenBoard(`Board ${boards.length + 1}`)}
             aria-label="Create another board"
-            className="p-1.5 rounded-md text-slate-600 dark:text-slate-300 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam amethyst:hover:text-amethyst-ink tiramisu:hover:text-tiramisu-cocoa aurora:hover:text-aurora-ink blush:hover:text-blush-ink linen:hover:text-linen-ink lavender:hover:text-lavender-ink velvet:hover:text-velvet-eggnog botanical:hover:text-botanical-evergreen cursor-pointer"
+            className="p-1.5 rounded-md text-slate-600 dark:text-slate-300 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam amethyst:hover:text-amethyst-ink tiramisu:hover:text-tiramisu-cocoa aurora:hover:text-aurora-ink blush:hover:text-blush-ink linen:hover:text-linen-ink lavender:hover:text-lavender-ink velvet:hover:text-velvet-eggnog botanical:hover:text-botanical-evergreen cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
           <span
             data-testid="whiteboard-save-status"
             className="text-xs text-slate-500 dark:text-slate-400 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted tabular-nums mr-1"
@@ -683,18 +749,142 @@ export const WhiteboardWorkspace: React.FC = () => {
 
           <button
             type="button"
+            onClick={() => setInspectorOpen((v) => !v)}
+            aria-label="Toggle inspector"
+            aria-pressed={inspectorOpen}
+            title="Toggle Inspector"
+            className={`p-1.5 rounded-md cursor-pointer ${
+              inspectorOpen
+                ? 'bg-slate-100 dark:bg-slate-800 amethyst:bg-amethyst-raised tiramisu:bg-tiramisu-mascarpone aurora:bg-aurora-pine blush:bg-blush-soft linen:bg-linen-sand lavender:bg-lavender-soft velvet:bg-velvet-raised botanical:bg-botanical-seafoam text-blue-600 dark:text-blue-400 amethyst:text-amethyst-bright tiramisu:text-tiramisu-coffee aurora:text-aurora-glow blush:text-blush-accent linen:text-linen-ink lavender:text-lavender-plum velvet:text-velvet-copper botanical:text-botanical-forest'
+                : 'text-slate-600 dark:text-slate-400 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowExportModal(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-slate-900 text-white dark:bg-blue-600 amethyst:bg-amethyst-bright amethyst:text-white amethyst:hover:bg-amethyst-royal tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream tiramisu:hover:bg-tiramisu-cocoa aurora:bg-aurora-glow aurora:text-aurora-abyss aurora:hover:bg-aurora-lime blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate lavender:bg-lavender-plum lavender:text-white lavender:hover:bg-lavender-royal velvet:bg-velvet-copper velvet:text-velvet-deep velvet:hover:bg-velvet-mustard botanical:bg-botanical-forest botanical:text-white botanical:hover:bg-botanical-evergreen hover:opacity-90 cursor-pointer"
+            aria-label="Export or Import board"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-md bg-slate-900 text-white dark:bg-blue-600 amethyst:bg-amethyst-bright amethyst:text-white amethyst:hover:bg-amethyst-royal tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream tiramisu:hover:bg-tiramisu-cocoa aurora:bg-aurora-glow aurora:text-aurora-abyss aurora:hover:bg-aurora-lime blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate lavender:bg-lavender-plum lavender:text-white lavender:hover:bg-lavender-royal velvet:bg-velvet-copper velvet:text-velvet-deep velvet:hover:bg-velvet-mustard botanical:bg-botanical-forest botanical:text-white botanical:hover:bg-botanical-evergreen hover:opacity-90 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Export / Import</span>
+            <span>{isSplitPane ? 'Export' : 'Export / Import'}</span>
           </button>
+
+          {/* Panels / Toggles Visibility Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="whiteboard-panels-toggle"
+              aria-label="Toggle whiteboard panels and toolbars"
+              aria-expanded={showPanelsMenu}
+              title="Show or hide toolbars & toggles"
+              onClick={() => setShowPanelsMenu((v) => !v)}
+              className={`flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-md border cursor-pointer ${
+                showPanelsMenu
+                  ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 amethyst:border-amethyst-bright amethyst:bg-amethyst-raised amethyst:text-amethyst-ink tiramisu:border-tiramisu-coffee tiramisu:bg-tiramisu-mascarpone tiramisu:text-tiramisu-cocoa aurora:border-aurora-glow aurora:bg-aurora-pine aurora:text-aurora-ink blush:border-blush-accent blush:bg-blush-soft blush:text-blush-ink linen:border-linen-ink linen:bg-linen-sand linen:text-linen-ink lavender:border-lavender-plum lavender:bg-lavender-soft lavender:text-lavender-ink velvet:border-velvet-copper velvet:bg-velvet-raised velvet:text-velvet-eggnog botanical:border-botanical-forest botanical:bg-botanical-seafoam botanical:text-botanical-evergreen'
+                  : 'border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Toggles</span>
+            </button>
+
+            {showPanelsMenu && (
+              <div className="absolute right-0 top-9 z-40 w-56 rounded-xl border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/30 tiramisu:border-tiramisu-border aurora:border-aurora-jade/50 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen p-3 shadow-xl space-y-2 text-xs">
+                <div className="flex items-center justify-between font-semibold pb-1 border-b border-slate-100 dark:border-slate-800 amethyst:border-amethyst-soft/15 tiramisu:border-tiramisu-border/55 aurora:border-aurora-teal/55 blush:border-blush-warm linen:border-linen-sand lavender:border-lavender-petal/60 velvet:border-velvet-raised botanical:border-botanical-sage/60">
+                  <span>Visible Toggles & Bars</span>
+                  <button
+                    type="button"
+                    aria-label="Close visibility menu"
+                    onClick={() => setShowPanelsMenu(false)}
+                    className="cursor-pointer opacity-70 hover:opacity-100"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <label className="flex items-center justify-between cursor-pointer">
+                  <span>Top Toolbar</span>
+                  <input
+                    type="checkbox"
+                    checked={showTopBar}
+                    onChange={(e) => setShowTopBar(e.target.checked)}
+                  />
+                </label>
+                <label className="flex items-center justify-between cursor-pointer">
+                  <span>Tool Dock</span>
+                  <input
+                    type="checkbox"
+                    checked={showToolDock}
+                    onChange={(e) => setShowToolDock(e.target.checked)}
+                  />
+                </label>
+                <label className="flex items-center justify-between cursor-pointer">
+                  <span>Inspector Panel</span>
+                  <input
+                    type="checkbox"
+                    checked={inspectorOpen}
+                    onChange={(e) => setInspectorOpen(e.target.checked)}
+                  />
+                </label>
+                <label className="flex items-center justify-between cursor-pointer">
+                  <span>Zoom Controls</span>
+                  <input
+                    type="checkbox"
+                    checked={showZoomControls}
+                    onChange={(e) => setShowZoomControls(e.target.checked)}
+                  />
+                </label>
+                <label className="flex items-center justify-between cursor-pointer">
+                  <span>Minimap</span>
+                  <input
+                    type="checkbox"
+                    checked={showMinimap}
+                    onChange={(e) => setShowMinimap(e.target.checked)}
+                  />
+                </label>
+                <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 amethyst:border-amethyst-soft/15 tiramisu:border-tiramisu-border/55 aurora:border-aurora-teal/55 blush:border-blush-warm linen:border-linen-sand lavender:border-lavender-petal/60 velvet:border-velvet-raised botanical:border-botanical-sage/60 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowTopBar(true);
+                      setShowToolDock(true);
+                      setInspectorOpen(true);
+                      setShowZoomControls(true);
+                      setShowMinimap(true);
+                      setShowPanelsMenu(false);
+                    }}
+                    className="flex-1 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer text-[11px] font-medium"
+                  >
+                    Show All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowTopBar(false);
+                      setShowToolDock(false);
+                      setInspectorOpen(false);
+                      setShowZoomControls(false);
+                      setShowMinimap(false);
+                      setShowPanelsMenu(false);
+                    }}
+                    className="flex-1 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer text-[11px] font-medium"
+                  >
+                    Hide All
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
+      )}
 
       {/* Main Canvas Area */}
-      <div className="flex-1 flex overflow-hidden relative">
+      <div className="flex-1 min-w-0 min-h-0 flex overflow-hidden relative">
         {/* Left Tool Dock */}
+        {showToolDock && (
         <aside
           aria-label="Whiteboard tools"
           className="w-12 border-r border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white py-2 flex flex-col items-center gap-1 overflow-y-auto shrink-0 z-10"
@@ -738,10 +928,21 @@ export const WhiteboardWorkspace: React.FC = () => {
           >
             <ImageIcon className="w-4 h-4" />
           </button>
+
+          <button
+            type="button"
+            title="Hide tool dock"
+            aria-label="Hide tool dock"
+            onClick={() => setShowToolDock(false)}
+            className="mt-auto w-9 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:text-amethyst-muted amethyst:hover:text-amethyst-ink amethyst:hover:bg-amethyst-raised tiramisu:text-tiramisu-muted tiramisu:hover:text-tiramisu-cocoa tiramisu:hover:bg-tiramisu-mascarpone aurora:text-aurora-muted aurora:hover:text-aurora-ink aurora:hover:bg-aurora-pine blush:text-blush-muted blush:hover:text-blush-ink blush:hover:bg-blush-soft linen:text-linen-slate linen:hover:text-linen-ink linen:hover:bg-linen-sand lavender:text-lavender-muted lavender:hover:text-lavender-ink lavender:hover:bg-lavender-soft velvet:text-velvet-mustard velvet:hover:text-velvet-eggnog velvet:hover:bg-velvet-raised botanical:text-botanical-muted botanical:hover:text-botanical-evergreen botanical:hover:bg-botanical-seafoam cursor-pointer"
+          >
+            <EyeOff className="w-3.5 h-3.5" />
+          </button>
         </aside>
+        )}
 
         {/* Infinite Canvas */}
-        <div ref={canvasWrapperRef} className="flex-1 relative overflow-hidden">
+        <div ref={canvasWrapperRef} className="flex-1 min-w-0 min-h-0 relative overflow-hidden">
           <WhiteboardCanvasCore
             objects={board.objects}
             viewport={board.viewport}
@@ -756,9 +957,30 @@ export const WhiteboardWorkspace: React.FC = () => {
             onChangeTool={setTool}
             onViewportChange={handleViewportChange}
             onCommitObjects={commitObjects}
+            shortcutsEnabled={shortcutsEnabled}
           />
 
+          {/* Floating Restore Button when Top Toolbar is hidden */}
+          {!showTopBar && (
+            <div className="absolute top-3 left-3 z-30 flex items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="whiteboard-restore-controls"
+                aria-label="Show hidden toolbars and toggles"
+                onClick={() => {
+                  setShowTopBar(true);
+                  setShowPanelsMenu(true);
+                }}
+                className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/30 tiramisu:border-tiramisu-border aurora:border-aurora-jade/50 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white/95 dark:bg-slate-900/95 amethyst:bg-amethyst-surface/95 tiramisu:bg-tiramisu-cream/95 aurora:bg-aurora-fjord/95 blush:bg-white/95 linen:bg-linen-cream/95 lavender:bg-lavender-surface/95 velvet:bg-velvet-forest/95 botanical:bg-white/95 text-slate-700 dark:text-slate-200 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen shadow-md hover:opacity-95 cursor-pointer"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Show Toggles</span>
+              </button>
+            </div>
+          )}
+
           {/* Zoom Controls Bottom Left */}
+          {showZoomControls && (
           <div className="absolute bottom-4 left-4 flex items-center gap-1 p-1 rounded-lg border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white/95 dark:bg-slate-900/95 amethyst:bg-amethyst-surface/95 tiramisu:bg-tiramisu-cream/95 aurora:bg-aurora-fjord/95 blush:bg-white/95 linen:bg-linen-cream/95 lavender:bg-lavender-surface/95 velvet:bg-velvet-forest/95 botanical:bg-white/95 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen shadow-sm z-10">
             <button
               type="button"
@@ -784,69 +1006,96 @@ export const WhiteboardWorkspace: React.FC = () => {
             >
               +
             </button>
-          </div>
-
-          {/* Minimap Bottom Right */}
-          <div
-            aria-label="Canvas minimap"
-            className="hidden md:block absolute bottom-4 right-4 w-44 h-28 rounded-lg border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white/90 dark:bg-slate-900/90 amethyst:bg-amethyst-surface/95 tiramisu:bg-tiramisu-cream/95 aurora:bg-aurora-fjord/95 blush:bg-white/95 linen:bg-linen-cream/95 lavender:bg-lavender-surface/95 velvet:bg-velvet-forest/95 botanical:bg-white/95 shadow-sm overflow-hidden z-10"
-          >
-            <svg
-              viewBox={`${minimapBounds.x} ${minimapBounds.y} ${minimapBounds.width} ${minimapBounds.height}`}
-              className="w-full h-full cursor-pointer"
-              onClick={(e) => {
-                const svgRect = e.currentTarget.getBoundingClientRect();
-                const nx = (e.clientX - svgRect.left) / svgRect.width;
-                const ny = (e.clientY - svgRect.top) / svgRect.height;
-                const targetWorldX = minimapBounds.x + nx * minimapBounds.width;
-                const targetWorldY = minimapBounds.y + ny * minimapBounds.height;
-                const canvasRect = canvasWrapperRef.current?.getBoundingClientRect();
-                if (canvasRect) {
-                  handleViewportChange(
-                    {
-                      ...board.viewport,
-                      x: canvasRect.width / 2 - targetWorldX * board.viewport.zoom,
-                      y: canvasRect.height / 2 - targetWorldY * board.viewport.zoom,
-                    },
-                    true
-                  );
-                }
-              }}
+            <button
+              type="button"
+              aria-label="Hide zoom controls"
+              title="Hide zoom controls"
+              onClick={() => setShowZoomControls(false)}
+              className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded cursor-pointer"
             >
-              {board.objects.map((o) => {
-                const b = getObjectBounds(o);
-                return (
-                  <rect
-                    key={o.id}
-                    x={b.x}
-                    y={b.y}
-                    width={Math.max(8, b.width)}
-                    height={Math.max(8, b.height)}
-                    fill={o.type === 'sticky' ? o.stickyColor : o.style.stroke || '#64748b'}
-                    fillOpacity={0.5}
-                  />
-                );
-              })}
-              {canvasWrapperRef.current && (
+              <EyeOff className="w-3 h-3" />
+            </button>
+          </div>
+          )}
+
+          {/* Minimap Bottom Right (hidden when pane is too narrow to avoid overlapping zoom controls) */}
+          {showMinimap && canvasSize.width >= 440 && (
+            <div
+              aria-label="Canvas minimap"
+              className="group hidden md:block absolute bottom-4 right-4 w-44 h-28 rounded-lg border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white/90 dark:bg-slate-900/90 amethyst:bg-amethyst-surface/95 tiramisu:bg-tiramisu-cream/95 aurora:bg-aurora-fjord/95 blush:bg-white/95 linen:bg-linen-cream/95 lavender:bg-lavender-surface/95 velvet:bg-velvet-forest/95 botanical:bg-white/95 shadow-sm overflow-hidden z-10"
+            >
+              <button
+                type="button"
+                aria-label="Hide minimap"
+                title="Hide minimap"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowMinimap(false);
+                }}
+                className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity absolute top-1 right-1 z-20 p-1 rounded bg-white/90 dark:bg-slate-900/90 text-slate-500 hover:text-slate-800 dark:hover:text-slate-100 shadow-xs cursor-pointer"
+              >
+                <EyeOff className="w-3 h-3" />
+              </button>
+              <svg
+                viewBox={`${minimapBounds.x} ${minimapBounds.y} ${minimapBounds.width} ${minimapBounds.height}`}
+                className="w-full h-full cursor-pointer"
+                onClick={(e) => {
+                  const svgRect = e.currentTarget.getBoundingClientRect();
+                  const nx = (e.clientX - svgRect.left) / svgRect.width;
+                  const ny = (e.clientY - svgRect.top) / svgRect.height;
+                  const targetWorldX = minimapBounds.x + nx * minimapBounds.width;
+                  const targetWorldY = minimapBounds.y + ny * minimapBounds.height;
+                  const canvasRect = canvasWrapperRef.current?.getBoundingClientRect();
+                  if (canvasRect) {
+                    handleViewportChange(
+                      {
+                        ...board.viewport,
+                        x: canvasRect.width / 2 - targetWorldX * board.viewport.zoom,
+                        y: canvasRect.height / 2 - targetWorldY * board.viewport.zoom,
+                      },
+                      true
+                    );
+                  }
+                }}
+              >
+                {board.objects.map((o) => {
+                  const b = getObjectBounds(o);
+                  return (
+                    <rect
+                      key={o.id}
+                      x={b.x}
+                      y={b.y}
+                      width={Math.max(8, b.width)}
+                      height={Math.max(8, b.height)}
+                      fill={o.type === 'sticky' ? o.stickyColor : o.style.stroke || '#64748b'}
+                      fillOpacity={0.5}
+                    />
+                  );
+                })}
                 <rect
                   x={-board.viewport.x / board.viewport.zoom}
                   y={-board.viewport.y / board.viewport.zoom}
-                  width={canvasWrapperRef.current.clientWidth / board.viewport.zoom}
-                  height={canvasWrapperRef.current.clientHeight / board.viewport.zoom}
+                  width={canvasSize.width / board.viewport.zoom}
+                  height={canvasSize.height / board.viewport.zoom}
                   fill="rgba(37,99,235,0.08)"
                   stroke="#2563eb"
                   strokeWidth={Math.max(6, minimapBounds.width * 0.01)}
                 />
-              )}
-            </svg>
-          </div>
+              </svg>
+            </div>
+          )}
         </div>
 
         {/* Right Inspector Sidebar */}
-        <aside
-          aria-label="Object and canvas inspector"
-          className="w-60 border-l border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white p-4 space-y-5 overflow-y-auto shrink-0 z-10 hidden lg:block"
-        >
+        {inspectorOpen && (
+          <aside
+            aria-label="Object and canvas inspector"
+            className={`${
+              isSplitPane
+                ? 'w-56 absolute top-0 right-0 bottom-0 shadow-xl z-20'
+                : 'w-60 shrink-0 z-10'
+            } border-l border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white p-4 space-y-5 overflow-y-auto`}
+          >
           {selectedObjects.length > 0 ? (
             <>
               <div className="flex items-center justify-between">
@@ -889,6 +1138,15 @@ export const WhiteboardWorkspace: React.FC = () => {
                     className="p-1.5 rounded text-red-600 amethyst:text-amethyst-soft tiramisu:text-tiramisu-coffee aurora:text-aurora-glow blush:text-blush-accent-hover linen:text-linen-ink lavender:text-lavender-plum velvet:text-velvet-copper botanical:text-botanical-forest hover:bg-red-50 dark:hover:bg-red-950/30 amethyst:hover:bg-amethyst-plum/50 tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-spruce/50 blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    title="Hide inspector"
+                    aria-label="Hide inspector"
+                    onClick={() => setInspectorOpen(false)}
+                    className="p-1.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <EyeOff className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
@@ -1146,9 +1404,20 @@ export const WhiteboardWorkspace: React.FC = () => {
             </>
           ) : (
             <div className="space-y-4">
-              <h3 className="text-xs font-semibold text-slate-900 dark:text-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen">
-                Canvas & Tool Defaults
-              </h3>
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-slate-900 dark:text-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen">
+                  Canvas & Tool Defaults
+                </h3>
+                <button
+                  type="button"
+                  title="Hide inspector"
+                  aria-label="Hide inspector"
+                  onClick={() => setInspectorOpen(false)}
+                  className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <EyeOff className="w-3.5 h-3.5" />
+                </button>
+              </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs font-medium text-slate-500 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted">
@@ -1346,7 +1615,8 @@ export const WhiteboardWorkspace: React.FC = () => {
               </div>
             </div>
           )}
-        </aside>
+          </aside>
+        )}
       </div>
 
       {showExportModal && (

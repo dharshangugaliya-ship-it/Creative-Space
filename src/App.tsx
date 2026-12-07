@@ -4,6 +4,7 @@ import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { DashboardView } from './features/dashboard/DashboardView';
 import { NotesWorkspace } from './features/notes/NotesWorkspace';
 import { SettingsView } from './features/settings/SettingsView';
+import { SplitWorkspace } from './features/split/SplitWorkspace';
 import { WhiteboardWorkspace } from './features/whiteboard/WhiteboardWorkspace';
 import { useAppStore } from './stores/useAppStore';
 
@@ -59,6 +60,7 @@ export default function App() {
           {route === 'dashboard' && <DashboardView />}
           {route === 'whiteboard' && <WhiteboardWorkspace />}
           {route === 'notes' && <NotesWorkspace />}
+          {route === 'split' && <SplitWorkspace />}
           {route === 'settings' && <SettingsView />}
         </>
       )}

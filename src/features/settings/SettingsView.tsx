@@ -10,7 +10,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import { PWAInstallButton } from '../../components/common/PWAInstallButton';
-import { workspaceApi } from '../../services/api';
+import { isUsingBrowserStorage, workspaceApi } from '../../services/api';
 import type {
   AppSettings,
   AssetRecord,
@@ -539,7 +539,10 @@ export const SettingsView: React.FC = () => {
                     Local Storage & Managed Assets
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted tabular-nums">
-                    {assets.length} deduplicated binary assets stored locally in SQLite + filesystem
+                    {assets.length} deduplicated binary assets stored locally in{' '}
+                    {isUsingBrowserStorage()
+                      ? 'Browser IndexedDB (offline-ready)'
+                      : 'SQLite + filesystem'}
                   </p>
                 </div>
               </div>

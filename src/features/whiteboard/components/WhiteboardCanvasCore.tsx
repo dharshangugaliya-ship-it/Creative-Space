@@ -63,6 +63,7 @@ interface WhiteboardCanvasCoreProps {
     historyLabel: string,
     coalesceKey?: string
   ) => void;
+  shortcutsEnabled?: boolean;
   testId?: string;
 }
 
@@ -86,6 +87,7 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
   onChangeTool,
   onViewportChange,
   onCommitObjects,
+  shortcutsEnabled = true,
   testId = 'whiteboard-canvas',
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -111,12 +113,20 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
   const [editingText, setEditingText] = useState('');
   const [draftTextObject, setDraftTextObject] = useState<TextObject | null>(null);
   const editingIdRef = useRef<string | null>(null);
+  const shortcutsEnabledRef = useRef(shortcutsEnabled);
 
   objectsRef.current = objects;
   viewportRef.current = viewport;
   selectedIdsRef.current = new Set(selectedIds);
   editingIdRef.current = editingId;
   onViewportChangeRef.current = onViewportChange;
+  shortcutsEnabledRef.current = shortcutsEnabled;
+
+  useEffect(() => {
+    if (!shortcutsEnabled) {
+      spaceDownRef.current = false;
+    }
+  }, [shortcutsEnabled]);
 
   useEffect(() => {
     if (editingId && textareaRef.current) {
@@ -216,12 +226,26 @@ export const WhiteboardCanvasCore: React.FC<WhiteboardCanvasCoreProps> = ({
   useEffect(() => {
     const onResize = () => requestDraw();
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+
+    const container = containerRef.current;
+    let observer: ResizeObserver | null = null;
+    if (container && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => {
+        requestDraw();
+      });
+      observer.observe(container);
+    }
+
+    return () => {
+      window.removeEventListener('resize', onResize);
+      observer?.disconnect();
+    };
   }, [requestDraw]);
 
   // Spacebar pan tracking
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (!shortcutsEnabledRef.current) return;
       if (e.code === 'Space' && !editingId) {
         const activeTag = document.activeElement?.tagName;
         if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && !document.activeElement?.getAttribute('contenteditable')) {

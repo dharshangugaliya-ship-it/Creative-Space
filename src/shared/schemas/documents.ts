@@ -73,7 +73,14 @@ export const ImageObjectSchema = z.object({
   ...BaseObjectFields,
   type: z.literal('image'),
   assetId: z.string().min(1).max(256),
-  src: z.string().min(1).max(1024),
+  src: z
+    .string()
+    .min(1)
+    .max(15_000_000)
+    .refine(
+      (v) => !v.trim().toLowerCase().startsWith('javascript:'),
+      'Unsafe image URL'
+    ),
   alt: z.string().max(512).optional(),
 });
 

@@ -109,9 +109,138 @@
 }
 
 /* Tiptap Editor Styling */
+.tiptap-editor-root {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .tiptap-editor-root .ProseMirror {
   outline: none;
-  min-height: 100%;
+  display: flow-root;
+  min-height: 240px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.tiptap-editor-root .ProseMirror > * {
+  max-width: 100%;
+  scroll-margin-top: 24px;
+  scroll-margin-bottom: 112px;
+}
+
+.tiptap-editor-root .ProseMirror .tableWrapper {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Page Mode deterministic spacing (eliminates margin collapsing & horizontal overflow) */
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror h1 {
+  margin-top: 0;
+  padding-top: 1.15rem;
+  margin-bottom: 0.6rem;
+}
+
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror h1:first-child {
+  padding-top: 0;
+}
+
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror h2 {
+  margin-top: 0;
+  padding-top: 0.95rem;
+  margin-bottom: 0.45rem;
+}
+
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror h2:first-child {
+  padding-top: 0;
+}
+
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror h3 {
+  margin-top: 0;
+  padding-top: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror h3:first-child {
+  padding-top: 0;
+}
+
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror p,
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror ul,
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror ol {
+  margin-top: 0;
+  margin-bottom: 0.65rem;
+}
+
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror li {
+  margin-top: 0;
+  margin-bottom: 0;
+  padding-bottom: 0.25rem;
+}
+
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror blockquote,
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror pre,
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror table {
+  margin-top: 0;
+  margin-bottom: 0.85rem;
+}
+
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+}
+
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror img {
+  margin-top: 0;
+  margin-bottom: 0.75rem;
+  max-width: 100%;
+  max-height: calc(var(--page-usable-height, 820px) - 16px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror [data-node-view-wrapper] {
+  margin-top: 0;
+  margin-bottom: 0.75rem;
+  max-width: 100%;
+}
+
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror [data-page-break="true"] {
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  font-size: 0;
+  line-height: 0;
+  position: relative;
+}
+
+[data-layout-mode="page"] .tiptap-editor-root .ProseMirror [data-page-break="true"].ProseMirror-selectednode::after {
+  content: 'Manual Page Break';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -10px;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+  border-top: 1px dashed #3b82f6;
+  color: #3b82f6;
+}
+
+.pagination-spacer {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+  user-select: none;
 }
 
 .tiptap-editor-root .ProseMirror p.is-editor-empty:first-child::before {
@@ -445,6 +574,8 @@
   padding: 0.45rem 0.65rem;
   position: relative;
   vertical-align: top;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .dark .tiptap-editor-root .ProseMirror td,

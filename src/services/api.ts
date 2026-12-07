@@ -11,6 +11,60 @@ import type {
   RecoveryCheckpoint,
   WhiteboardDocument,
 } from '../shared/types';
+import { localBrowserStore } from './local-browser-store';
+
+let backendCheckPromise: Promise<boolean> | null = null;
+let backendAvailableCache: boolean | null =
+  import.meta.env?.VITE_STATIC_MODE === 'true' ? false : null;
+
+export function isUsingBrowserStorage(): boolean {
+  return backendAvailableCache === false;
+}
+
+export async function isBackendAvailable(): Promise<boolean> {
+  if (backendAvailableCache !== null) return backendAvailableCache;
+  if (backendCheckPromise) return backendCheckPromise;
+
+  backendCheckPromise = (async () => {
+    if (typeof window === 'undefined' || typeof fetch === 'undefined') {
+      backendAvailableCache = false;
+      return false;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1800);
+    try {
+      const res = await fetch('/api/health', {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        backendAvailableCache = false;
+        return false;
+      }
+      const data = (await res.json()) as { ok?: boolean };
+      backendAvailableCache = data?.ok === true;
+      return backendAvailableCache;
+    } catch {
+      backendAvailableCache = false;
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
+
+  return backendCheckPromise;
+}
+
+async function withBackendOrLocal<T>(
+  remoteFn: () => Promise<T>,
+  localFn: () => Promise<T>
+): Promise<T> {
+  const hasBackend = await isBackendAvailable();
+  return hasBackend ? remoteFn() : localFn();
+}
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -38,95 +92,189 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export const workspaceApi = {
-  getSettings: () => request<AppSettings>('/api/settings'),
+  getSettings: () =>
+    withBackendOrLocal(
+      () => request<AppSettings>('/api/settings'),
+      () => localBrowserStore.getSettings()
+    ),
   saveSettings: (settings: AppSettings) =>
-    request<AppSettings>('/api/settings', {
-      method: 'PUT',
-      body: JSON.stringify(settings),
-    }),
+    withBackendOrLocal(
+      () =>
+        request<AppSettings>('/api/settings', {
+          method: 'PUT',
+          body: JSON.stringify(settings),
+        }),
+      () => localBrowserStore.saveSettings(settings)
+    ),
 
   search: (q: string) =>
-    request<{ boards: BoardSummary[]; notes: NoteSummary[] }>(
-      `/api/search?q=${encodeURIComponent(q)}`
+    withBackendOrLocal(
+      () =>
+        request<{ boards: BoardSummary[]; notes: NoteSummary[] }>(
+          `/api/search?q=${encodeURIComponent(q)}`
+        ),
+      () => localBrowserStore.search(q)
     ),
 
   // Boards
-  listBoards: () => request<BoardSummary[]>('/api/boards'),
+  listBoards: () =>
+    withBackendOrLocal(
+      () => request<BoardSummary[]>('/api/boards'),
+      () => localBrowserStore.listBoards()
+    ),
   createBoard: (name: string, description: string = '') =>
-    request<WhiteboardDocument>('/api/boards', {
-      method: 'POST',
-      body: JSON.stringify({ name, description }),
-    }),
+    withBackendOrLocal(
+      () =>
+        request<WhiteboardDocument>('/api/boards', {
+          method: 'POST',
+          body: JSON.stringify({ name, description }),
+        }),
+      () => localBrowserStore.createBoard(name, description)
+    ),
   importBoard: (jsonPayload: unknown) =>
-    request<{ board: WhiteboardDocument; warnings: string[] }>('/api/boards/import', {
-      method: 'POST',
-      body: JSON.stringify(jsonPayload),
-    }),
-  getBoard: (id: string) => request<WhiteboardDocument>(`/api/boards/${encodeURIComponent(id)}`),
+    withBackendOrLocal(
+      () =>
+        request<{ board: WhiteboardDocument; warnings: string[] }>('/api/boards/import', {
+          method: 'POST',
+          body: JSON.stringify(jsonPayload),
+        }),
+      () => localBrowserStore.importBoard(jsonPayload)
+    ),
+  getBoard: (id: string) =>
+    withBackendOrLocal(
+      () => request<WhiteboardDocument>(`/api/boards/${encodeURIComponent(id)}`),
+      () => localBrowserStore.getBoard(id)
+    ),
   saveBoard: (id: string, document: WhiteboardDocument, expectedRevision?: number) =>
-    request<WhiteboardDocument>(`/api/boards/${encodeURIComponent(id)}`, {
-      method: 'PUT',
-      body: JSON.stringify({ document, expectedRevision }),
-    }),
+    withBackendOrLocal(
+      () =>
+        request<WhiteboardDocument>(`/api/boards/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ document, expectedRevision }),
+        }),
+      () => localBrowserStore.saveBoard(id, document, expectedRevision)
+    ),
   deleteBoard: (id: string) =>
-    request<{ ok: boolean }>(`/api/boards/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    }),
+    withBackendOrLocal(
+      () =>
+        request<{ ok: boolean }>(`/api/boards/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        }),
+      () => localBrowserStore.deleteBoard(id)
+    ),
 
   // Notebooks & Notes
-  listNotebooks: () => request<NotebookRecord[]>('/api/notebooks'),
+  listNotebooks: () =>
+    withBackendOrLocal(
+      () => request<NotebookRecord[]>('/api/notebooks'),
+      () => localBrowserStore.listNotebooks()
+    ),
   createNotebook: (name: string, parentId: string | null = null) =>
-    request<NotebookRecord>('/api/notebooks', {
-      method: 'POST',
-      body: JSON.stringify({ name, parentId }),
-    }),
+    withBackendOrLocal(
+      () =>
+        request<NotebookRecord>('/api/notebooks', {
+          method: 'POST',
+          body: JSON.stringify({ name, parentId }),
+        }),
+      () => localBrowserStore.createNotebook(name, parentId)
+    ),
   deleteNotebook: (id: string) =>
-    request<{ ok: boolean }>(`/api/notebooks/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    }),
+    withBackendOrLocal(
+      () =>
+        request<{ ok: boolean }>(`/api/notebooks/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        }),
+      () => localBrowserStore.deleteNotebook(id)
+    ),
 
-  listNotes: () => request<NoteSummary[]>('/api/notes'),
+  listNotes: () =>
+    withBackendOrLocal(
+      () => request<NoteSummary[]>('/api/notes'),
+      () => localBrowserStore.listNotes()
+    ),
   createNote: (title: string, notebookId: string | null = null) =>
-    request<NoteDocument>('/api/notes', {
-      method: 'POST',
-      body: JSON.stringify({ title, notebookId }),
-    }),
-  getNote: (id: string) => request<NoteDocument>(`/api/notes/${encodeURIComponent(id)}`),
+    withBackendOrLocal(
+      () =>
+        request<NoteDocument>('/api/notes', {
+          method: 'POST',
+          body: JSON.stringify({ title, notebookId }),
+        }),
+      () => localBrowserStore.createNote(title, notebookId)
+    ),
+  getNote: (id: string) =>
+    withBackendOrLocal(
+      () => request<NoteDocument>(`/api/notes/${encodeURIComponent(id)}`),
+      () => localBrowserStore.getNote(id)
+    ),
   saveNote: (id: string, document: NoteDocument, expectedRevision?: number) =>
-    request<NoteDocument>(`/api/notes/${encodeURIComponent(id)}`, {
-      method: 'PUT',
-      body: JSON.stringify({ document, expectedRevision }),
-    }),
+    withBackendOrLocal(
+      () =>
+        request<NoteDocument>(`/api/notes/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ document, expectedRevision }),
+        }),
+      () => localBrowserStore.saveNote(id, document, expectedRevision)
+    ),
   deleteNote: (id: string) =>
-    request<{ ok: boolean }>(`/api/notes/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    }),
+    withBackendOrLocal(
+      () =>
+        request<{ ok: boolean }>(`/api/notes/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        }),
+      () => localBrowserStore.deleteNote(id)
+    ),
 
   // Embedded Drawings
   getDrawing: (id: string) =>
-    request<EmbeddedDrawingDocument>(`/api/drawings/${encodeURIComponent(id)}`),
+    withBackendOrLocal(
+      () => request<EmbeddedDrawingDocument>(`/api/drawings/${encodeURIComponent(id)}`),
+      () => localBrowserStore.getDrawing(id)
+    ),
   listDrawingsForNote: (noteId: string) =>
-    request<EmbeddedDrawingDocument[]>(`/api/notes/${encodeURIComponent(noteId)}/drawings`),
+    withBackendOrLocal(
+      () => request<EmbeddedDrawingDocument[]>(`/api/notes/${encodeURIComponent(noteId)}/drawings`),
+      () => localBrowserStore.listDrawingsForNote(noteId)
+    ),
   saveDrawing: (drawing: EmbeddedDrawingDocument) =>
-    request<EmbeddedDrawingDocument>(`/api/drawings/${encodeURIComponent(drawing.id)}`, {
-      method: 'PUT',
-      body: JSON.stringify(drawing),
-    }),
+    withBackendOrLocal(
+      () =>
+        request<EmbeddedDrawingDocument>(`/api/drawings/${encodeURIComponent(drawing.id)}`, {
+          method: 'PUT',
+          body: JSON.stringify(drawing),
+        }),
+      () => localBrowserStore.saveDrawing(drawing)
+    ),
   deleteDrawing: (id: string) =>
-    request<{ ok: boolean }>(`/api/drawings/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    }),
+    withBackendOrLocal(
+      () =>
+        request<{ ok: boolean }>(`/api/drawings/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        }),
+      () => localBrowserStore.deleteDrawing(id)
+    ),
 
   // Assets
-  listAssets: () => request<AssetRecord[]>('/api/assets'),
+  listAssets: () =>
+    withBackendOrLocal(
+      () => request<AssetRecord[]>('/api/assets'),
+      () => localBrowserStore.listAssets()
+    ),
   uploadAsset: (fileName: string, mimeType: string, dataUrl: string) =>
-    request<AssetRecord>('/api/assets', {
-      method: 'POST',
-      body: JSON.stringify({ fileName, mimeType, data: dataUrl }),
-    }),
+    withBackendOrLocal(
+      () =>
+        request<AssetRecord>('/api/assets', {
+          method: 'POST',
+          body: JSON.stringify({ fileName, mimeType, data: dataUrl }),
+        }),
+      () => localBrowserStore.uploadAsset(fileName, mimeType, dataUrl)
+    ),
 
   // Checkpoints & Backups
-  listCheckpoints: () => request<RecoveryCheckpoint[]>('/api/checkpoints'),
+  listCheckpoints: () =>
+    withBackendOrLocal(
+      () => request<RecoveryCheckpoint[]>('/api/checkpoints'),
+      () => localBrowserStore.listCheckpoints()
+    ),
   saveCheckpoint: (payload: {
     documentId: string;
     documentType: 'whiteboard' | 'note';
@@ -134,31 +282,59 @@ export const workspaceApi = {
     title: string;
     contentJson: string;
   }) =>
-    request<RecoveryCheckpoint>('/api/checkpoints', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    withBackendOrLocal(
+      () =>
+        request<RecoveryCheckpoint>('/api/checkpoints', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }),
+      () => localBrowserStore.saveCheckpoint(payload)
+    ),
   restoreCheckpoint: (id: string) =>
-    request<{ ok: boolean }>(`/api/checkpoints/${encodeURIComponent(id)}/restore`, {
-      method: 'POST',
-    }),
+    withBackendOrLocal(
+      () =>
+        request<{ ok: boolean }>(`/api/checkpoints/${encodeURIComponent(id)}/restore`, {
+          method: 'POST',
+        }),
+      () => localBrowserStore.restoreCheckpoint(id)
+    ),
   discardCheckpoint: (id: string) =>
-    request<{ ok: boolean }>(`/api/checkpoints/${encodeURIComponent(id)}/discard`, {
-      method: 'POST',
-    }),
+    withBackendOrLocal(
+      () =>
+        request<{ ok: boolean }>(`/api/checkpoints/${encodeURIComponent(id)}/discard`, {
+          method: 'POST',
+        }),
+      () => localBrowserStore.discardCheckpoint(id)
+    ),
 
-  listBackups: () => request<BackupRecord[]>('/api/backups'),
+  listBackups: () =>
+    withBackendOrLocal(
+      () => request<BackupRecord[]>('/api/backups'),
+      () => localBrowserStore.listBackups()
+    ),
   createBackup: (label: string) =>
-    request<BackupRecord>('/api/backups', {
-      method: 'POST',
-      body: JSON.stringify({ label }),
-    }),
+    withBackendOrLocal(
+      () =>
+        request<BackupRecord>('/api/backups', {
+          method: 'POST',
+          body: JSON.stringify({ label }),
+        }),
+      () => localBrowserStore.createBackup(label)
+    ),
   restoreBackup: (id: string) =>
-    request<{ ok: boolean; boards: number; notes: number }>(
-      `/api/backups/${encodeURIComponent(id)}/restore`,
-      { method: 'POST' }
+    withBackendOrLocal(
+      () =>
+        request<{ ok: boolean; boards: number; notes: number }>(
+          `/api/backups/${encodeURIComponent(id)}/restore`,
+          { method: 'POST' }
+        ),
+      () => localBrowserStore.restoreBackup(id)
     ),
 
   // Logs
-  listLogs: (limit: number = 100) => request<DiagnosticLog[]>(`/api/logs?limit=${limit}`),
+  listLogs: (limit: number = 100) =>
+    withBackendOrLocal(
+      () => request<DiagnosticLog[]>(`/api/logs?limit=${limit}`),
+      () => localBrowserStore.listLogs(limit)
+    ),
 };

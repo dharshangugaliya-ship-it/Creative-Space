@@ -10,7 +10,7 @@ import type {
 import { workspaceApi } from '../services/api';
 import { getThemeBarColor } from '../utils/pwa';
 
-export type ActiveRoute = 'dashboard' | 'whiteboard' | 'notes' | 'settings';
+export type ActiveRoute = 'dashboard' | 'whiteboard' | 'notes' | 'split' | 'settings';
 
 interface AppState {
   route: ActiveRoute;
@@ -24,8 +24,10 @@ interface AppState {
   loading: boolean;
   error: string | null;
   toast: { message: string; type: 'info' | 'success' | 'error' } | null;
+  headerVisible: boolean;
 
   initialize: () => Promise<void>;
+  setHeaderVisible: (visible: boolean) => void;
   refreshLists: () => Promise<void>;
   navigate: (route: ActiveRoute, id?: string) => void;
   setTheme: (theme: ThemeMode) => Promise<void>;
@@ -106,6 +108,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   loading: true,
   error: null,
   toast: null,
+  headerVisible: true,
+
+  setHeaderVisible: (visible) => set({ headerVisible: visible }),
 
   initialize: async () => {
     set({ loading: true, error: null });
@@ -128,6 +133,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       let activeNoteId = notes[0]?.id ?? null;
       if (autostart === 'whiteboard' && activeBoardId) initialRoute = 'whiteboard';
       if (autostart === 'notes' && activeNoteId) initialRoute = 'notes';
+      if (autostart === 'split') initialRoute = 'split';
 
       set({
         settings,
@@ -170,6 +176,12 @@ export const useAppStore = create<AppState>((set, get) => ({
       set({ route, activeNoteId: noteId });
       return;
     }
+    if (route === 'split') {
+      const boardId = get().activeBoardId || get().boards[0]?.id || null;
+      const noteId = get().activeNoteId || get().notes[0]?.id || null;
+      set({ route, activeBoardId: boardId, activeNoteId: noteId });
+      return;
+    }
     set({ route });
   },
 
@@ -193,13 +205,15 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   openBoard: (id) => {
-    set({ route: 'whiteboard', activeBoardId: id });
+    const nextRoute = get().route === 'split' ? 'split' : 'whiteboard';
+    set({ route: nextRoute, activeBoardId: id });
   },
 
   createAndOpenBoard: async (name) => {
     const created = await workspaceApi.createBoard(name || 'Untitled Board');
     await get().refreshLists();
-    set({ route: 'whiteboard', activeBoardId: created.id });
+    const nextRoute = get().route === 'split' ? 'split' : 'whiteboard';
+    set({ route: nextRoute, activeBoardId: created.id });
     return created.id;
   },
 
@@ -212,13 +226,15 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   openNote: (id) => {
-    set({ route: 'notes', activeNoteId: id });
+    const nextRoute = get().route === 'split' ? 'split' : 'notes';
+    set({ route: nextRoute, activeNoteId: id });
   },
 
   createAndOpenNote: async (title, notebookId = null) => {
     const created = await workspaceApi.createNote(title || 'Untitled Note', notebookId);
     await get().refreshLists();
-    set({ route: 'notes', activeNoteId: created.id });
+    const nextRoute = get().route === 'split' ? 'split' : 'notes';
+    set({ route: nextRoute, activeNoteId: created.id });
     return created.id;
   },
 

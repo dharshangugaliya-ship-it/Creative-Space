@@ -27,8 +27,13 @@ import {
   AlignRight,
   Bold,
   CheckSquare,
+  ChevronLeft,
+  ChevronRight,
   Code,
   Download,
+  Eye,
+  EyeOff,
+  FilePlus2,
   FileText,
   FolderPlus,
   Heading1,
@@ -41,6 +46,7 @@ import {
   List,
   ListOrdered,
   Palette,
+  PanelLeft,
   PenTool,
   Plus,
   Quote,
@@ -82,7 +88,12 @@ import {
   EmbeddedDrawingNode,
 } from './extensions/EmbeddedDrawingNode';
 import { PageBreakNode } from './extensions/PageBreakNode';
-import { PageLayoutShell } from './pagination/PageLayoutShell';
+import {
+  deletePageAt,
+  insertNewPageAfter,
+  PaginationExtension,
+} from './extensions/PaginationExtension';
+import { PageLayoutShell, type PageStateSnapshot } from './pagination/PageLayoutShell';
 import {
   exportNoteToDocxBlob,
   exportNoteToPdf,
@@ -90,7 +101,17 @@ import {
   sanitizeImportedHtml,
 } from './services/notes-export';
 
-export const NotesWorkspace: React.FC = () => {
+export interface NotesWorkspaceProps {
+  isSplitPane?: boolean;
+  shortcutsEnabled?: boolean;
+  onPaneFocus?: () => void;
+}
+
+export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
+  isSplitPane = false,
+  shortcutsEnabled = true,
+  onPaneFocus,
+}) => {
   const {
     activeNoteId,
     notes,
@@ -121,17 +142,33 @@ export const NotesWorkspace: React.FC = () => {
   const [linkUrlInput, setLinkUrlInput] = useState('https://');
   const [lineSpacing, setLineSpacing] = useState<number>(settings.defaultLineSpacing || 1.6);
   const [pageZoom, setPageZoom] = useState(1);
+  const [sidebarOpen, setSidebarOpen] = useState(!isSplitPane);
+  const [showTopBar, setShowTopBar] = useState(true);
+  const [showFormatBar, setShowFormatBar] = useState(true);
+  const [showPageBar, setShowPageBar] = useState(true);
+  const [showZoomControls, setShowZoomControls] = useState(true);
+  const [showPanelsMenu, setShowPanelsMenu] = useState(false);
+  const [pageState, setPageState] = useState<PageStateSnapshot>({
+    pageCount: 1,
+    pageSpans: [],
+    currentPage: 1,
+  });
+  const [pendingDeletePageIdx, setPendingDeletePageIdx] = useState<number | null>(null);
 
   const clampNoteZoom = (z: number) => Math.min(2, Math.max(0.5, z));
 
   const noteRef = useRef<NoteDocument | null>(null);
   const editingDrawingRef = useRef<EmbeddedDrawingDocument | null>(null);
+  const shortcutsEnabledRef = useRef(shortcutsEnabled);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const scrollToPageRef = useRef<((pageNumber: number) => void) | null>(null);
+  const preserveViewportDuringRef = useRef<((action: () => number | void) => void) | null>(null);
   const isHydratingRef = useRef(false);
 
   noteRef.current = note;
   editingDrawingRef.current = editingDrawing;
+  shortcutsEnabledRef.current = shortcutsEnabled;
 
   const saveCoordinatorRef = useRef<SaveQueueCoordinator<NoteDocument> | null>(null);
   if (!saveCoordinatorRef.current) {
@@ -217,6 +254,7 @@ export const NotesWorkspace: React.FC = () => {
       Image.configure({ inline: false }),
       PageBreakNode,
       EmbeddedDrawingNode,
+      PaginationExtension,
     ],
     content: { type: 'doc', content: [{ type: 'paragraph' }] },
     onUpdate: ({ editor: ed }) => {
@@ -277,9 +315,10 @@ export const NotesWorkspace: React.FC = () => {
     };
   }, [activeNoteId, editor, showToast]);
 
-  // Ctrl+F Find & Replace, Ctrl+S Save, and Ctrl +/-/0 Note Zoom shortcuts
+  // Ctrl+F Find & Replace, Ctrl+S Save, and Ctrl +/-/0 Note Zoom shortcuts (scoped to focused pane in Split Mode)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!shortcutsEnabledRef.current) return;
       if (editingDrawingRef.current) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault();
@@ -499,32 +538,97 @@ export const NotesWorkspace: React.FC = () => {
     }
   }, [editor]);
 
+  const handleAddNewPageAfter = useCallback(
+    (pageIdx: number) => {
+      if (!editor || !note) return;
+      const run = () => insertNewPageAfter(editor, pageIdx, pageState.pageSpans);
+      if (preserveViewportDuringRef.current) {
+        preserveViewportDuringRef.current(run);
+      } else {
+        run();
+      }
+    },
+    [editor, note, pageState.pageSpans]
+  );
+
+  const handleRequestDeletePage = useCallback(
+    (pageIdx: number) => {
+      if (!editor) return;
+      const span = pageState.pageSpans[pageIdx];
+      if (!span || span.isEmpty) {
+        const run = () => deletePageAt(editor, pageIdx, pageState.pageSpans);
+        if (preserveViewportDuringRef.current) {
+          preserveViewportDuringRef.current(run);
+        } else {
+          run();
+        }
+        return;
+      }
+      setPendingDeletePageIdx(pageIdx);
+    },
+    [editor, pageState.pageSpans]
+  );
+
+  const handleConfirmDeletePage = useCallback(() => {
+    if (!editor || pendingDeletePageIdx === null) {
+      setPendingDeletePageIdx(null);
+      return;
+    }
+    const idx = pendingDeletePageIdx;
+    setPendingDeletePageIdx(null);
+    const run = () => deletePageAt(editor, idx, pageState.pageSpans);
+    if (preserveViewportDuringRef.current) {
+      preserveViewportDuringRef.current(run);
+    } else {
+      run();
+    }
+  }, [editor, pendingDeletePageIdx, pageState.pageSpans]);
+
   return (
-    <div className="flex-1 flex overflow-hidden bg-slate-50 dark:bg-slate-950 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-canvas lavender:bg-lavender-mist velvet:bg-velvet-deep botanical:bg-botanical-mist">
+    <div
+      data-testid="notes-workspace"
+      onPointerDownCapture={onPaneFocus}
+      onFocusCapture={onPaneFocus}
+      className="flex-1 min-h-0 min-w-0 flex overflow-hidden bg-slate-50 dark:bg-slate-950 amethyst:bg-amethyst-void tiramisu:bg-tiramisu-mascarpone aurora:bg-aurora-abyss blush:bg-blush-mist linen:bg-linen-canvas lavender:bg-lavender-mist velvet:bg-velvet-deep botanical:bg-botanical-mist"
+    >
       {/* Left Notebook & Document Sidebar */}
-      <aside
-        aria-label="Notebooks and notes sidebar"
-        className="w-64 border-r border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white flex flex-col shrink-0 hidden md:flex"
-      >
+      {sidebarOpen && (
+        <aside
+          aria-label="Notebooks and notes sidebar"
+          className={`${
+            isSplitPane ? 'w-52' : 'w-64'
+          } border-r border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white flex flex-col shrink-0 min-h-0`}
+        >
         <div className="p-3 border-b border-slate-100 dark:border-slate-800 amethyst:border-amethyst-soft/15 tiramisu:border-tiramisu-border/55 aurora:border-aurora-teal/55 blush:border-blush-warm linen:border-linen-sand lavender:border-lavender-petal/60 velvet:border-velvet-raised botanical:border-botanical-sage/60 space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-1">
             <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen">
               Notebooks
             </span>
-            <button
-              type="button"
-              onClick={() =>
-                void createAndOpenNote(
-                  `Note ${notes.length + 1}`,
-                  selectedNotebookId === 'all' ? null : selectedNotebookId
-                )
-              }
-              aria-label="New Note"
-              className="flex items-center gap-1 px-2 py-1 text-xs font-medium rounded bg-teal-600 text-white hover:bg-teal-700 amethyst:bg-amethyst-bright amethyst:text-white amethyst:hover:bg-amethyst-royal tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream tiramisu:hover:bg-tiramisu-cocoa aurora:bg-aurora-glow aurora:text-aurora-abyss aurora:hover:bg-aurora-lime blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate lavender:bg-lavender-plum lavender:text-white lavender:hover:bg-lavender-royal velvet:bg-velvet-copper velvet:text-velvet-deep velvet:hover:bg-velvet-mustard botanical:bg-botanical-forest botanical:text-white botanical:hover:bg-botanical-evergreen cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>New Note</span>
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() =>
+                  void createAndOpenNote(
+                    `Note ${notes.length + 1}`,
+                    selectedNotebookId === 'all' ? null : selectedNotebookId
+                  )
+                }
+                aria-label="New Note"
+                className="flex items-center gap-1 px-2 py-1 text-xs font-medium rounded bg-teal-600 text-white hover:bg-teal-700 amethyst:bg-amethyst-bright amethyst:text-white amethyst:hover:bg-amethyst-royal tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream tiramisu:hover:bg-tiramisu-cocoa aurora:bg-aurora-glow aurora:text-aurora-abyss aurora:hover:bg-aurora-lime blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate lavender:bg-lavender-plum lavender:text-white lavender:hover:bg-lavender-royal velvet:bg-velvet-copper velvet:text-velvet-deep velvet:hover:bg-velvet-mustard botanical:bg-botanical-forest botanical:text-white botanical:hover:bg-botanical-evergreen cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>New Note</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Hide notebooks sidebar"
+                title="Hide notebooks sidebar"
+                onClick={() => setSidebarOpen(false)}
+                className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <EyeOff className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
 
           <form
@@ -621,10 +725,11 @@ export const NotesWorkspace: React.FC = () => {
             );
           })}
         </div>
-      </aside>
+        </aside>
+      )}
 
       {/* Main Editor Column */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden relative">
         {loading ? (
           <div className="flex-1 flex items-center justify-center text-sm text-slate-500 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted">
             Loading document...
@@ -645,14 +750,27 @@ export const NotesWorkspace: React.FC = () => {
         ) : (
           <>
             {/* Top Document Bar */}
-            <div className="h-12 px-4 border-b border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white flex items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-3 min-w-0">
+            {showTopBar && (
+              <div className="min-h-12 px-3 py-1.5 border-b border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                <button
+                  type="button"
+                  aria-label="Toggle notebooks sidebar"
+                  aria-pressed={sidebarOpen}
+                  title="Toggle notebooks sidebar"
+                  onClick={() => setSidebarOpen((v) => !v)}
+                  className="p-1.5 rounded-md border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                >
+                  <PanelLeft className="w-3.5 h-3.5" />
+                </button>
                 <input
                   type="text"
                   aria-label="Note title"
                   value={note.title}
                   onChange={(e) => scheduleNoteSave({ ...note, title: e.target.value })}
-                  className="px-2 py-1 text-sm font-bold bg-transparent border border-transparent hover:border-slate-200 dark:hover:border-slate-700 amethyst:hover:border-amethyst-soft/30 tiramisu:hover:border-tiramisu-border aurora:hover:border-aurora-jade/50 blush:hover:border-blush-rose linen:hover:border-linen-taupe/60 lavender:hover:border-lavender-petal velvet:hover:border-velvet-mustard/50 botanical:hover:border-botanical-sage focus:border-teal-600 amethyst:focus:border-amethyst-bright tiramisu:focus:border-tiramisu-coffee aurora:focus:border-aurora-glow blush:focus:border-blush-accent linen:focus:border-linen-ink lavender:focus:border-lavender-plum velvet:focus:border-velvet-copper botanical:focus:border-botanical-forest rounded-md text-slate-900 dark:text-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen focus:outline-none min-w-44"
+                  className={`px-2 py-1 text-sm font-bold bg-transparent border border-transparent hover:border-slate-200 dark:hover:border-slate-700 amethyst:hover:border-amethyst-soft/30 tiramisu:hover:border-tiramisu-border aurora:hover:border-aurora-jade/50 blush:hover:border-blush-rose linen:hover:border-linen-taupe/60 lavender:hover:border-lavender-petal velvet:hover:border-velvet-mustard/50 botanical:hover:border-botanical-sage focus:border-teal-600 amethyst:focus:border-amethyst-bright tiramisu:focus:border-tiramisu-coffee aurora:focus:border-aurora-glow blush:focus:border-blush-accent linen:focus:border-linen-ink lavender:focus:border-lavender-plum velvet:focus:border-velvet-copper botanical:focus:border-botanical-forest rounded-md text-slate-900 dark:text-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen focus:outline-none min-w-0 ${
+                    isSplitPane ? 'w-32 sm:w-40' : 'min-w-44'
+                  }`}
                 />
 
                 {/* Continuous vs Page Mode Switch */}
@@ -1018,11 +1136,120 @@ export const NotesWorkspace: React.FC = () => {
                     className="hidden"
                   />
                 </div>
+
+                {/* Panels / Toggles Visibility Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    data-testid="notes-panels-toggle"
+                    aria-label="Toggle workspace panels and toolbars"
+                    aria-expanded={showPanelsMenu}
+                    title="Show or hide toolbars & toggles"
+                    onClick={() => setShowPanelsMenu((v) => !v)}
+                    className={`flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-md border cursor-pointer ${
+                      showPanelsMenu
+                        ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300'
+                        : 'border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span className="hidden md:inline">Toggles</span>
+                  </button>
+
+                  {showPanelsMenu && (
+                    <div className="absolute right-0 top-9 z-40 w-56 rounded-xl border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/30 tiramisu:border-tiramisu-border aurora:border-aurora-jade/50 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white dark:bg-slate-900 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-cream aurora:bg-aurora-fjord blush:bg-white linen:bg-linen-cream lavender:bg-lavender-surface velvet:bg-velvet-forest botanical:bg-white amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen p-3 shadow-xl space-y-2 text-xs">
+                      <div className="flex items-center justify-between font-semibold pb-1 border-b border-slate-100 dark:border-slate-800 amethyst:border-amethyst-soft/15 tiramisu:border-tiramisu-border/55 aurora:border-aurora-teal/55 blush:border-blush-warm linen:border-linen-sand lavender:border-lavender-petal/60 velvet:border-velvet-raised botanical:border-botanical-sage/60">
+                        <span>Visible Toggles & Bars</span>
+                        <button
+                          type="button"
+                          onClick={() => setShowPanelsMenu(false)}
+                          className="cursor-pointer opacity-70 hover:opacity-100"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <label className="flex items-center justify-between cursor-pointer">
+                        <span>Top Document Bar</span>
+                        <input
+                          type="checkbox"
+                          checked={showTopBar}
+                          onChange={(e) => setShowTopBar(e.target.checked)}
+                        />
+                      </label>
+                      <label className="flex items-center justify-between cursor-pointer">
+                        <span>Notebooks Sidebar</span>
+                        <input
+                          type="checkbox"
+                          checked={sidebarOpen}
+                          onChange={(e) => setSidebarOpen(e.target.checked)}
+                        />
+                      </label>
+                      <label className="flex items-center justify-between cursor-pointer">
+                        <span>Formatting Toolbar</span>
+                        <input
+                          type="checkbox"
+                          checked={showFormatBar}
+                          onChange={(e) => setShowFormatBar(e.target.checked)}
+                        />
+                      </label>
+                      {note.layoutMode === 'page' && (
+                        <label className="flex items-center justify-between cursor-pointer">
+                          <span>Page Controls Bar</span>
+                          <input
+                            type="checkbox"
+                            checked={showPageBar}
+                            onChange={(e) => setShowPageBar(e.target.checked)}
+                          />
+                        </label>
+                      )}
+                      <label className="flex items-center justify-between cursor-pointer">
+                        <span>Zoom Controls</span>
+                        <input
+                          type="checkbox"
+                          checked={showZoomControls}
+                          onChange={(e) => setShowZoomControls(e.target.checked)}
+                        />
+                      </label>
+                      <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowTopBar(true);
+                            setSidebarOpen(true);
+                            setShowFormatBar(true);
+                            setShowPageBar(true);
+                            setShowZoomControls(true);
+                            setShowPanelsMenu(false);
+                          }}
+                          className="flex-1 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer text-[11px] font-medium"
+                        >
+                          Show All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowTopBar(false);
+                            setSidebarOpen(false);
+                            setShowFormatBar(false);
+                            setShowPageBar(false);
+                            setShowZoomControls(false);
+                            setShowPanelsMenu(false);
+                          }}
+                          className="flex-1 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer text-[11px] font-medium"
+                        >
+                          Hide All
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
+            )}
 
             {/* Formatting Ribbon */}
-            <div className="px-4 py-1.5 border-b border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-slate-50 dark:bg-slate-900/60 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-mascarpone/70 aurora:bg-aurora-fjord blush:bg-blush-mist linen:bg-linen-sand/45 lavender:bg-lavender-mist/70 velvet:bg-velvet-forest botanical:bg-botanical-mist/60 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen flex flex-wrap items-center gap-0.5 shrink-0">
+            {showFormatBar && (
+              <div className="px-4 py-1.5 border-b border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-slate-50 dark:bg-slate-900/60 amethyst:bg-amethyst-surface tiramisu:bg-tiramisu-mascarpone/70 aurora:bg-aurora-fjord blush:bg-blush-mist linen:bg-linen-sand/45 lavender:bg-lavender-mist/70 velvet:bg-velvet-forest botanical:bg-botanical-mist/60 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen flex flex-wrap items-center gap-0.5 shrink-0">
               <button
                 type="button"
                 aria-label="Undo text"
@@ -1569,15 +1796,27 @@ export const NotesWorkspace: React.FC = () => {
                 <span>Page Break</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => void handleInsertNewDrawing()}
-                className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md bg-blue-600 text-white hover:bg-blue-700 amethyst:bg-amethyst-bright amethyst:text-white amethyst:hover:bg-amethyst-royal tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream tiramisu:hover:bg-tiramisu-cocoa aurora:bg-aurora-glow aurora:text-aurora-abyss aurora:hover:bg-aurora-lime blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate lavender:bg-lavender-plum lavender:text-white lavender:hover:bg-lavender-royal velvet:bg-velvet-copper velvet:text-velvet-deep velvet:hover:bg-velvet-mustard botanical:bg-botanical-forest botanical:text-white botanical:hover:bg-botanical-evergreen ml-auto whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <PenTool className="w-3.5 h-3.5" />
-                <span>Insert Drawing</span>
-              </button>
+              <div className="ml-auto flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void handleInsertNewDrawing()}
+                  className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md bg-blue-600 text-white hover:bg-blue-700 amethyst:bg-amethyst-bright amethyst:text-white amethyst:hover:bg-amethyst-royal tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream tiramisu:hover:bg-tiramisu-cocoa aurora:bg-aurora-glow aurora:text-aurora-abyss aurora:hover:bg-aurora-lime blush:bg-blush-accent blush:text-white blush:hover:bg-blush-accent-hover linen:bg-linen-ink linen:text-linen-cream linen:hover:bg-linen-slate lavender:bg-lavender-plum lavender:text-white lavender:hover:bg-lavender-royal velvet:bg-velvet-copper velvet:text-velvet-deep velvet:hover:bg-velvet-mustard botanical:bg-botanical-forest botanical:text-white botanical:hover:bg-botanical-evergreen whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <PenTool className="w-3.5 h-3.5" />
+                  <span>Insert Drawing</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Hide formatting toolbar"
+                  title="Hide formatting toolbar"
+                  onClick={() => setShowFormatBar(false)}
+                  className="p-1 rounded text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <EyeOff className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
+            )}
 
             {/* Inline Link Bar */}
             {linkPromptOpen && (
@@ -1652,51 +1891,208 @@ export const NotesWorkspace: React.FC = () => {
               </div>
             )}
 
+            {/* Page Mode Navigation & Page Management Bar */}
+            {note.layoutMode === 'page' && showPageBar && (
+              <div
+                data-testid="page-management-bar"
+                className="px-4 py-1.5 border-b border-slate-200 dark:border-slate-800 amethyst:border-amethyst-soft/20 tiramisu:border-tiramisu-border aurora:border-aurora-teal blush:border-blush-rose linen:border-linen-taupe/55 lavender:border-lavender-petal velvet:border-velvet-raised botanical:border-botanical-sage bg-white/80 dark:bg-slate-900/80 amethyst:bg-amethyst-surface/80 tiramisu:bg-tiramisu-cream/85 aurora:bg-aurora-fjord/85 blush:bg-white/90 linen:bg-linen-cream/90 lavender:bg-lavender-surface/90 velvet:bg-velvet-forest/90 botanical:bg-white/90 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0"
+              >
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Previous page"
+                    disabled={pageState.currentPage <= 1}
+                    onClick={() => scrollToPageRef.current?.(Math.max(1, pageState.currentPage - 1))}
+                    className="p-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <label className="flex items-center gap-1.5 font-mono tabular-nums text-slate-700 dark:text-slate-200 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen">
+                    <span>Page</span>
+                    <select
+                      aria-label="Jump to page"
+                      value={pageState.currentPage}
+                      onChange={(e) => scrollToPageRef.current?.(Number(e.target.value))}
+                      className="px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs"
+                    >
+                      {Array.from({ length: pageState.pageCount }, (_, idx) => (
+                        <option key={idx + 1} value={idx + 1}>
+                          {idx + 1}
+                        </option>
+                      ))}
+                    </select>
+                    <span>of {pageState.pageCount}</span>
+                  </label>
+                  <button
+                    type="button"
+                    aria-label="Next page"
+                    disabled={pageState.currentPage >= pageState.pageCount}
+                    onClick={() =>
+                      scrollToPageRef.current?.(Math.min(pageState.pageCount, pageState.currentPage + 1))
+                    }
+                    className="p-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="toolbar-add-page"
+                    onClick={() => handleAddNewPageAfter(pageState.currentPage - 1)}
+                    className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-teal-600 text-white hover:bg-teal-700 amethyst:bg-amethyst-bright amethyst:hover:bg-amethyst-royal tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest cursor-pointer"
+                  >
+                    <FilePlus2 className="w-3.5 h-3.5" />
+                    <span>Add New Page</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="toolbar-delete-page"
+                    disabled={
+                      pageState.pageCount <= 1 &&
+                      Boolean(pageState.pageSpans[pageState.currentPage - 1]?.isEmpty)
+                    }
+                    onClick={() => handleRequestDeletePage(pageState.currentPage - 1)}
+                    className="flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-red-600 hover:border-red-300 disabled:opacity-40 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Delete Page</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Hide page controls bar"
+                    title="Hide page controls bar"
+                    onClick={() => setShowPageBar(false)}
+                    className="p-1 rounded text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <EyeOff className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Shared Document Editor Surface */}
-            <div className="flex-1 flex flex-col relative overflow-hidden">
+            <div className="flex-1 min-h-0 min-w-0 flex flex-col relative overflow-hidden">
               <DrawingBridgeContext.Provider value={drawingBridgeValue}>
                 <PageLayoutShell
+                  noteId={note.id}
+                  editor={editor}
                   layoutMode={note.layoutMode}
                   pageConfig={note.pageConfig}
                   lineSpacing={lineSpacing}
                   zoom={pageZoom}
                   onZoomChange={(z) => setPageZoom(clampNoteZoom(z))}
                   onEmptySurfaceDoubleTap={handleEmptySurfaceDoubleTap}
+                  onPagesChange={setPageState}
+                  onAddPageAfter={handleAddNewPageAfter}
+                  onDeletePageAt={handleRequestDeletePage}
+                  scrollToPageRef={scrollToPageRef}
+                  preserveViewportDuringRef={preserveViewportDuringRef}
                 >
                   <EditorContent editor={editor} />
                 </PageLayoutShell>
               </DrawingBridgeContext.Provider>
 
-              <div className="absolute bottom-4 right-4 flex items-center gap-1 p-1 rounded-lg border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white/95 dark:bg-slate-900/95 amethyst:bg-amethyst-surface/95 tiramisu:bg-tiramisu-cream/95 aurora:bg-aurora-fjord/95 blush:bg-white/95 linen:bg-linen-cream/95 lavender:bg-lavender-surface/95 velvet:bg-velvet-forest/95 botanical:bg-white/95 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen shadow-sm z-10">
-                <button
-                  type="button"
-                  aria-label="Zoom out note"
-                  onClick={() => setPageZoom((z) => clampNoteZoom(z * 0.8))}
-                  className="px-2 py-1 text-xs font-mono hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam rounded cursor-pointer"
-                >
-                  -
-                </button>
-                <button
-                  type="button"
-                  aria-label="Reset note zoom to 100%"
-                  onClick={() => setPageZoom(1)}
-                  className="px-2 py-1 text-xs font-mono tabular-nums hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam rounded cursor-pointer"
-                >
-                  {Math.round(pageZoom * 100)}%
-                </button>
-                <button
-                  type="button"
-                  aria-label="Zoom in note"
-                  onClick={() => setPageZoom((z) => clampNoteZoom(z * 1.25))}
-                  className="px-2 py-1 text-xs font-mono hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam rounded cursor-pointer"
-                >
-                  +
-                </button>
-              </div>
+              {/* Floating Restore Button when Top Bar or other bars are hidden */}
+              {!showTopBar && (
+                <div className="absolute top-3 left-3 z-30 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="notes-restore-controls"
+                    aria-label="Show hidden toolbars and toggles"
+                    onClick={() => {
+                      setShowTopBar(true);
+                      setShowPanelsMenu(true);
+                    }}
+                    className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/30 tiramisu:border-tiramisu-border aurora:border-aurora-jade/50 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white/95 dark:bg-slate-900/95 amethyst:bg-amethyst-surface/95 tiramisu:bg-tiramisu-cream/95 aurora:bg-aurora-fjord/95 blush:bg-white/95 linen:bg-linen-cream/95 lavender:bg-lavender-surface/95 velvet:bg-velvet-forest/95 botanical:bg-white/95 text-slate-700 dark:text-slate-200 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen shadow-md hover:opacity-95 cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Show Toggles</span>
+                  </button>
+                </div>
+              )}
+
+              {showZoomControls && (
+                <div className="absolute bottom-4 right-4 flex items-center gap-1 p-1 rounded-lg border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/25 tiramisu:border-tiramisu-border aurora:border-aurora-jade/45 blush:border-blush-rose linen:border-linen-taupe/60 lavender:border-lavender-petal velvet:border-velvet-mustard/40 botanical:border-botanical-sage bg-white/95 dark:bg-slate-900/95 amethyst:bg-amethyst-surface/95 tiramisu:bg-tiramisu-cream/95 aurora:bg-aurora-fjord/95 blush:bg-white/95 linen:bg-linen-cream/95 lavender:bg-lavender-surface/95 velvet:bg-velvet-forest/95 botanical:bg-white/95 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen shadow-sm z-10">
+                  <button
+                    type="button"
+                    aria-label="Zoom out note"
+                    onClick={() => setPageZoom((z) => clampNoteZoom(z * 0.8))}
+                    className="px-2 py-1 text-xs font-mono hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam rounded cursor-pointer"
+                  >
+                    -
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Reset note zoom to 100%"
+                    onClick={() => setPageZoom(1)}
+                    className="px-2 py-1 text-xs font-mono tabular-nums hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam rounded cursor-pointer"
+                  >
+                    {Math.round(pageZoom * 100)}%
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Zoom in note"
+                    onClick={() => setPageZoom((z) => clampNoteZoom(z * 1.25))}
+                    className="px-2 py-1 text-xs font-mono hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam rounded cursor-pointer"
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Hide note zoom controls"
+                    title="Hide zoom controls"
+                    onClick={() => setShowZoomControls(false)}
+                    className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded cursor-pointer"
+                  >
+                    <EyeOff className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
             </div>
           </>
         )}
       </div>
+
+      {/* Delete Non-Empty Page Confirmation Modal (in-app, iframe-safe) */}
+      {pendingDeletePageIdx !== null && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-page-modal-title"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4">
+            <h3
+              id="delete-page-modal-title"
+              className="text-sm font-bold text-slate-900 dark:text-white"
+            >
+              Delete Page {pendingDeletePageIdx + 1}?
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              This page contains text or embedded items. Deleting it will remove its content from the document (you can undo with Ctrl+Z).
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingDeletePageIdx(null)}
+                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                data-testid="confirm-delete-page"
+                onClick={handleConfirmDeletePage}
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-600 text-white hover:bg-red-700 cursor-pointer"
+              >
+                Delete Page
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Embedded Drawing Modal Editor */}
       {editingDrawing && (
