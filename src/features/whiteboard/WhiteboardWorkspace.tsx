@@ -8,6 +8,7 @@ import {
   Eraser,
   Eye,
   EyeOff,
+  FileUp,
   Grid,
   Hand,
   Image as ImageIcon,
@@ -30,6 +31,10 @@ import {
   Unlock,
   X,
 } from 'lucide-react';
+import {
+  PdfImportModal,
+  type PdfImportConfirmedPayload,
+} from '../../components/common/PdfImportModal';
 import { isUsingBrowserStorage, workspaceApi } from '../../services/api';
 import { SaveQueueCoordinator, type SaveStatus } from '../../services/save-coordinator';
 import {
@@ -57,6 +62,10 @@ import {
   zoomAtScreenPoint,
 } from '../../shared/utils/coordinates';
 import { HistoryManager } from '../../shared/utils/history';
+import {
+  computeWhiteboardPdfLayout,
+  deriveTitleFromPdfFileName,
+} from '../../shared/utils/pdf-import';
 import { useAppStore } from '../../stores/useAppStore';
 import {
   WhiteboardCanvasCore,
@@ -92,6 +101,7 @@ export const WhiteboardWorkspace: React.FC<WhiteboardWorkspaceProps> = ({
   const [tool, setTool] = useState<WhiteboardTool>('select');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showExportModal, setShowExportModal] = useState(false);
+  const [showPdfImportModal, setShowPdfImportModal] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(!isSplitPane);
   const [showTopBar, setShowTopBar] = useState(true);
   const [showToolDock, setShowToolDock] = useState(true);
@@ -513,6 +523,120 @@ export const WhiteboardWorkspace: React.FC<WhiteboardWorkspaceProps> = ({
     }
   };
 
+  const handlePdfImportConfirm = async (payload: PdfImportConfirmedPayload) => {
+    const current = boardRef.current;
+    if (!current) return;
+
+    const rect = canvasWrapperRef.current?.getBoundingClientRect();
+    const viewW = rect?.width || 800;
+    const viewH = rect?.height || 600;
+    const originX = (80 - current.viewport.x) / current.viewport.zoom;
+    const originY = (80 - current.viewport.y) / current.viewport.zoom;
+
+    const placements = computeWhiteboardPdfLayout(
+      payload.pages.map((p) => ({
+        pageNumber: p.pageNumber,
+        width: p.width,
+        height: p.height,
+      })),
+      { x: originX, y: originY },
+      payload.whiteboardLayout,
+      560,
+      48
+    );
+
+    const placementByPage = new Map(placements.map((pl) => [pl.pageNumber, pl]));
+    const docLabel = deriveTitleFromPdfFileName(payload.fileName);
+    let nextZ = current.objects.reduce((m, o) => Math.max(m, o.zIndex), 0);
+    const addedObjects: WhiteboardObject[] = [];
+    const addedAssetIds: string[] = [];
+
+    for (const page of payload.pages) {
+      if (!page.dataUrl) continue;
+      const mime = page.mimeType || 'image/png';
+      const ext = mime === 'image/jpeg' ? 'jpg' : 'png';
+      const asset = await workspaceApi.uploadAsset(
+        `${docLabel}-page-${page.pageNumber}.${ext}`,
+        mime,
+        page.dataUrl
+      );
+      addedAssetIds.push(asset.id);
+      const pos = placementByPage.get(page.pageNumber);
+      if (!pos) continue;
+
+      if (payload.whiteboardIncludeLabels) {
+        nextZ += 1;
+        addedObjects.push({
+          id: `pdf_lbl_${Date.now()}_${page.pageNumber}_${Math.random().toString(36).slice(2, 5)}`,
+          type: 'text',
+          x: pos.x,
+          y: pos.y - 28,
+          width: 240,
+          height: 24,
+          rotation: 0,
+          zIndex: nextZ,
+          locked: payload.whiteboardLockPages,
+          text: `${docLabel} — Page ${page.pageNumber}`,
+          style: {
+            stroke: '#475569',
+            fill: 'transparent',
+            strokeWidth: 1,
+            opacity: 0.9,
+            fontSize: 13,
+            fontFamily: toolStyle.fontFamily || DEFAULT_FONT_CSS,
+          },
+        });
+      }
+
+      nextZ += 1;
+      addedObjects.push({
+        id: `pdf_pg_${Date.now()}_${page.pageNumber}_${Math.random().toString(36).slice(2, 5)}`,
+        type: 'image',
+        x: pos.x,
+        y: pos.y,
+        width: pos.width,
+        height: pos.height,
+        rotation: 0,
+        zIndex: nextZ,
+        locked: payload.whiteboardLockPages,
+        assetId: asset.id,
+        src: asset.url,
+        alt: `${docLabel} Page ${page.pageNumber}`,
+        style: {
+          stroke: '#cbd5e1',
+          fill: 'transparent',
+          strokeWidth: 1.5,
+          opacity: 1,
+        },
+      });
+    }
+
+    if (addedObjects.length === 0) return;
+
+    const latest = boardRef.current ?? current;
+    const nextBoard: WhiteboardDocument = {
+      ...latest,
+      objects: [...latest.objects, ...addedObjects],
+      assets: Array.from(new Set([...(latest.assets || []), ...addedAssetIds])),
+      viewport: computeZoomToFit(addedObjects, viewW, viewH, 48),
+      updatedAt: Date.now(),
+    };
+    historyRef.current.record(
+      `Import PDF (${payload.pages.length} pages)`,
+      latest.objects,
+      nextBoard.objects
+    );
+    scheduleBoardSave(nextBoard);
+    if (!payload.whiteboardLockPages) {
+      setSelectedIds(addedObjects.filter((o) => o.type === 'image').map((o) => o.id));
+    }
+    setTool(payload.whiteboardLockPages ? 'pen' : 'select');
+    showToast(
+      `Imported ${payload.pages.length} PDF ${payload.pages.length === 1 ? 'page' : 'pages'} to board`,
+      'success'
+    );
+  };
+
   const selectedObjects = useMemo(
     () => (board ? board.objects.filter((o) => selectedIds.includes(o.id)) : []),
     [board, selectedIds]
@@ -927,6 +1051,17 @@ export const WhiteboardWorkspace: React.FC<WhiteboardWorkspaceProps> = ({
             className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam amethyst:hover:text-amethyst-ink tiramisu:hover:text-tiramisu-cocoa aurora:hover:text-aurora-ink blush:hover:text-blush-ink linen:hover:text-linen-ink lavender:hover:text-lavender-ink velvet:hover:text-velvet-eggnog botanical:hover:text-botanical-evergreen cursor-pointer"
           >
             <ImageIcon className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            data-testid="whiteboard-import-pdf-btn"
+            title="Import PDF Pages"
+            aria-label="Import PDF Pages"
+            onClick={() => setShowPdfImportModal(true)}
+            className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 amethyst:text-amethyst-muted tiramisu:text-tiramisu-muted aurora:text-aurora-muted blush:text-blush-muted linen:text-linen-slate lavender:text-lavender-muted velvet:text-velvet-mustard botanical:text-botanical-muted hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam amethyst:hover:text-amethyst-ink tiramisu:hover:text-tiramisu-cocoa aurora:hover:text-aurora-ink blush:hover:text-blush-ink linen:hover:text-linen-ink lavender:hover:text-lavender-ink velvet:hover:text-velvet-eggnog botanical:hover:text-botanical-evergreen cursor-pointer"
+          >
+            <FileUp className="w-4 h-4" />
           </button>
 
           <button
@@ -1629,7 +1764,16 @@ export const WhiteboardWorkspace: React.FC<WhiteboardWorkspaceProps> = ({
             openBoard(res.board.id);
             showToast(`Imported board "${res.board.name}"`, 'success');
           }}
+          onOpenPdfImport={() => setShowPdfImportModal(true)}
           onClose={() => setShowExportModal(false)}
+        />
+      )}
+
+      {showPdfImportModal && (
+        <PdfImportModal
+          target="whiteboard"
+          onConfirm={handlePdfImportConfirm}
+          onClose={() => setShowPdfImportModal(false)}
         />
       )}
     </div>

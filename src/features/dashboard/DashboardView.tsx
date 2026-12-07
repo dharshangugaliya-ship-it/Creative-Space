@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Columns2,
   FileText,
+  FileUp,
   Monitor,
   Moon,
   PenTool,
@@ -14,7 +15,20 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { ThemeMode } from '../../shared/types';
+import {
+  PdfImportModal,
+  type PdfImportConfirmedPayload,
+} from '../../components/common/PdfImportModal';
+import { workspaceApi } from '../../services/api';
+import { DEFAULT_FONT_CSS } from '../../shared/constants/fonts';
+import type { ThemeMode, WhiteboardObject } from '../../shared/types';
+import { computeZoomToFit } from '../../shared/utils/coordinates';
+import { countWordsInTiptapNode } from '../../shared/utils/markdown';
+import {
+  buildNoteTiptapNodesFromPdf,
+  computeWhiteboardPdfLayout,
+  deriveTitleFromPdfFileName,
+} from '../../shared/utils/pdf-import';
 import { useAppStore } from '../../stores/useAppStore';
 
 function formatRelativeTime(timestamp: number): string {
@@ -45,11 +59,14 @@ export const DashboardView: React.FC = () => {
     deleteNote,
     restoreCheckpoint,
     discardCheckpoint,
+    refreshLists,
+    showToast,
   } = useAppStore();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [newBoardName, setNewBoardName] = useState('');
   const [newNoteTitle, setNewNoteTitle] = useState('');
+  const [pdfImportTarget, setPdfImportTarget] = useState<'whiteboard' | 'notes' | null>(null);
 
   const filteredBoards = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -185,6 +202,160 @@ export const DashboardView: React.FC = () => {
     const title = newNoteTitle.trim() || `Note ${notes.length + 1}`;
     setNewNoteTitle('');
     await createAndOpenNote(title);
+  };
+
+  const handleDashboardPdfConfirm = async (payload: PdfImportConfirmedPayload) => {
+    const docTitle = deriveTitleFromPdfFileName(payload.fileName);
+
+    if (pdfImportTarget === 'whiteboard') {
+      const board = await workspaceApi.createBoard(docTitle, `Imported from ${payload.fileName}`);
+      const placements = computeWhiteboardPdfLayout(
+        payload.pages.map((p) => ({
+          pageNumber: p.pageNumber,
+          width: p.width,
+          height: p.height,
+        })),
+        { x: 80, y: 80 },
+        payload.whiteboardLayout,
+        560,
+        48
+      );
+      const placementByPage = new Map(placements.map((pl) => [pl.pageNumber, pl]));
+      let nextZ = 0;
+      const objects: WhiteboardObject[] = [];
+      const assetIds: string[] = [];
+
+      for (const page of payload.pages) {
+        if (!page.dataUrl) continue;
+        const mime = page.mimeType || 'image/png';
+        const ext = mime === 'image/jpeg' ? 'jpg' : 'png';
+        const asset = await workspaceApi.uploadAsset(
+          `${docTitle}-page-${page.pageNumber}.${ext}`,
+          mime,
+          page.dataUrl
+        );
+        assetIds.push(asset.id);
+        const pos = placementByPage.get(page.pageNumber);
+        if (!pos) continue;
+
+        if (payload.whiteboardIncludeLabels) {
+          nextZ += 1;
+          objects.push({
+            id: `pdf_lbl_${Date.now()}_${page.pageNumber}`,
+            type: 'text',
+            x: pos.x,
+            y: pos.y - 28,
+            width: 240,
+            height: 24,
+            rotation: 0,
+            zIndex: nextZ,
+            locked: payload.whiteboardLockPages,
+            text: `${docTitle} — Page ${page.pageNumber}`,
+            style: {
+              stroke: '#475569',
+              fill: 'transparent',
+              strokeWidth: 1,
+              opacity: 0.9,
+              fontSize: 13,
+              fontFamily: DEFAULT_FONT_CSS,
+            },
+          });
+        }
+
+        nextZ += 1;
+        objects.push({
+          id: `pdf_pg_${Date.now()}_${page.pageNumber}`,
+          type: 'image',
+          x: pos.x,
+          y: pos.y,
+          width: pos.width,
+          height: pos.height,
+          rotation: 0,
+          zIndex: nextZ,
+          locked: payload.whiteboardLockPages,
+          assetId: asset.id,
+          src: asset.url,
+          alt: `${docTitle} Page ${page.pageNumber}`,
+          style: {
+            stroke: '#cbd5e1',
+            fill: 'transparent',
+            strokeWidth: 1.5,
+            opacity: 1,
+          },
+        });
+      }
+
+      const viewport = computeZoomToFit(objects, 960, 640, 48);
+      await workspaceApi.saveBoard(
+        board.id,
+        {
+          ...board,
+          objects,
+          assets: assetIds,
+          viewport,
+          updatedAt: Date.now(),
+        },
+        board.revision
+      );
+      await refreshLists();
+      openBoard(board.id);
+      showToast(
+        `Created board "${docTitle}" with ${payload.pages.length} PDF ${payload.pages.length === 1 ? 'page' : 'pages'}`,
+        'success'
+      );
+      return;
+    }
+
+    if (pdfImportTarget === 'notes') {
+      const noteDoc = await workspaceApi.createNote(docTitle);
+      const preparedPages = [];
+      for (const page of payload.pages) {
+        let imageUrl: string | undefined;
+        if (
+          (payload.noteMode === 'images' || payload.noteMode === 'both') &&
+          page.dataUrl
+        ) {
+          const mime = page.mimeType || 'image/png';
+          const ext = mime === 'image/jpeg' ? 'jpg' : 'png';
+          const asset = await workspaceApi.uploadAsset(
+            `${docTitle}-page-${page.pageNumber}.${ext}`,
+            mime,
+            page.dataUrl
+          );
+          imageUrl = asset.url;
+        }
+        preparedPages.push({
+          pageNumber: page.pageNumber,
+          paragraphs: page.paragraphs,
+          imageUrl,
+        });
+      }
+
+      const nodes = buildNoteTiptapNodesFromPdf(preparedPages, {
+        fileName: payload.fileName,
+        mode: payload.noteMode,
+        insertPageBreaks: payload.noteInsertPageBreaks,
+        includePageHeadings: payload.noteIncludePageHeadings,
+      });
+      const content = { type: 'doc', content: nodes };
+      await workspaceApi.saveNote(
+        noteDoc.id,
+        {
+          ...noteDoc,
+          layoutMode: payload.noteInsertPageBreaks ? 'page' : noteDoc.layoutMode,
+          content,
+          wordCount: countWordsInTiptapNode(content),
+          updatedAt: Date.now(),
+        },
+        noteDoc.revision
+      );
+      await refreshLists();
+      openNote(noteDoc.id);
+      showToast(
+        `Created note "${docTitle}" from ${payload.pages.length} PDF ${payload.pages.length === 1 ? 'page' : 'pages'}`,
+        'success'
+      );
+    }
   };
 
   return (
@@ -361,6 +532,16 @@ export const DashboardView: React.FC = () => {
                   <Plus className="w-3.5 h-3.5" />
                   <span>Create New Board</span>
                 </button>
+                <button
+                  type="button"
+                  data-testid="dashboard-import-pdf-board"
+                  onClick={() => setPdfImportTarget('whiteboard')}
+                  title="Create new board from PDF"
+                  className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/30 tiramisu:border-tiramisu-border aurora:border-aurora-jade/50 blush:border-blush-rose linen:border-linen-taupe/65 lavender:border-lavender-petal velvet:border-velvet-mustard/35 botanical:border-botanical-sage bg-white dark:bg-slate-800 amethyst:bg-amethyst-raised tiramisu:bg-tiramisu-mascarpone aurora:bg-aurora-pine blush:bg-blush-soft linen:bg-linen-sand/70 lavender:bg-lavender-soft/65 velvet:bg-velvet-raised botanical:bg-botanical-seafoam text-slate-900 dark:text-slate-100 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen hover:bg-slate-100 dark:hover:bg-slate-700 amethyst:hover:bg-amethyst-plum tiramisu:hover:bg-tiramisu-gold/40 aurora:hover:bg-aurora-jade blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-petal/50 velvet:hover:bg-velvet-garnet botanical:hover:bg-botanical-sage/50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <FileUp className="w-3.5 h-3.5" />
+                  <span>Import PDF</span>
+                </button>
               </form>
             </div>
 
@@ -450,6 +631,16 @@ export const DashboardView: React.FC = () => {
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Create New Note</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="dashboard-import-pdf-note"
+                  onClick={() => setPdfImportTarget('notes')}
+                  title="Create new note from PDF"
+                  className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 amethyst:border-amethyst-soft/30 tiramisu:border-tiramisu-border aurora:border-aurora-jade/50 blush:border-blush-rose linen:border-linen-taupe/65 lavender:border-lavender-petal velvet:border-velvet-mustard/35 botanical:border-botanical-sage bg-white dark:bg-slate-800 amethyst:bg-amethyst-raised tiramisu:bg-tiramisu-mascarpone aurora:bg-aurora-pine blush:bg-blush-soft linen:bg-linen-sand/70 lavender:bg-lavender-soft/65 velvet:bg-velvet-raised botanical:bg-botanical-seafoam text-slate-900 dark:text-slate-100 amethyst:text-amethyst-ink tiramisu:text-tiramisu-cocoa aurora:text-aurora-ink blush:text-blush-ink linen:text-linen-ink lavender:text-lavender-ink velvet:text-velvet-eggnog botanical:text-botanical-evergreen hover:bg-slate-100 dark:hover:bg-slate-700 amethyst:hover:bg-amethyst-plum tiramisu:hover:bg-tiramisu-gold/40 aurora:hover:bg-aurora-jade blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-petal/50 velvet:hover:bg-velvet-garnet botanical:hover:bg-botanical-sage/50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <FileUp className="w-3.5 h-3.5" />
+                  <span>Import PDF</span>
                 </button>
               </form>
             </div>
@@ -545,6 +736,15 @@ export const DashboardView: React.FC = () => {
           )}
         </section>
       </div>
+
+      {pdfImportTarget && (
+        <PdfImportModal
+          target={pdfImportTarget}
+          defaultNotePageBreaks={settings.defaultNoteLayout === 'page'}
+          onConfirm={handleDashboardPdfConfirm}
+          onClose={() => setPdfImportTarget(null)}
+        />
+      )}
     </main>
   );
 };

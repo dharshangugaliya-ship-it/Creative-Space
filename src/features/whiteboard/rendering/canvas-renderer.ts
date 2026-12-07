@@ -376,6 +376,7 @@ export function drawObject(
 
   if (obj.type === 'image') {
     const img = getOrLoadImage(obj.src, onImageLoad);
+    ctx.save();
     ctx.beginPath();
     ctx.roundRect(obj.x, obj.y, obj.width, obj.height, 6);
     ctx.clip();
@@ -389,6 +390,14 @@ export function drawObject(
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('Loading image...', obj.x + obj.width / 2, obj.y + obj.height / 2);
+    }
+    ctx.restore();
+    if (sw > 0 && stroke !== 'transparent') {
+      ctx.beginPath();
+      ctx.roundRect(obj.x, obj.y, obj.width, obj.height, 6);
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = sw;
+      ctx.stroke();
     }
     ctx.restore();
     return;

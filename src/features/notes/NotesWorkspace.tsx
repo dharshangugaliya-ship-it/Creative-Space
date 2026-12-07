@@ -65,6 +65,10 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import {
+  PdfImportModal,
+  type PdfImportConfirmedPayload,
+} from '../../components/common/PdfImportModal';
 import { workspaceApi } from '../../services/api';
 import { SaveQueueCoordinator, type SaveStatus } from '../../services/save-coordinator';
 import {
@@ -81,6 +85,10 @@ import type {
   TiptapJSONNode,
 } from '../../shared/types';
 import { countWordsInTiptapNode, tiptapJsonToMarkdown } from '../../shared/utils/markdown';
+import {
+  buildNoteTiptapNodesFromPdf,
+  deriveTitleFromPdfFileName,
+} from '../../shared/utils/pdf-import';
 import { useAppStore } from '../../stores/useAppStore';
 import { EmbeddedDrawingEditorModal } from './embedded-drawings/EmbeddedDrawingEditorModal';
 import {
@@ -154,6 +162,8 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
     currentPage: 1,
   });
   const [pendingDeletePageIdx, setPendingDeletePageIdx] = useState<number | null>(null);
+  const [showPdfImportModal, setShowPdfImportModal] = useState(false);
+  const [pendingPdfFile, setPendingPdfFile] = useState<File | null>(null);
 
   const clampNoteZoom = (z: number) => Math.min(2, Math.max(0.5, z));
 
@@ -251,7 +261,7 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
       TableCell,
       TaskList,
       TaskItem.configure({ nested: true }),
-      Image.configure({ inline: false }),
+      Image.configure({ inline: false, allowBase64: true }),
       PageBreakNode,
       EmbeddedDrawingNode,
       PaginationExtension,
@@ -487,23 +497,75 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
     const file = e.target.files?.[0];
     if (!file || !editor) return;
     try {
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith('.pdf') || file.type === 'application/pdf') {
+        setPendingPdfFile(file);
+        setShowPdfImportModal(true);
+        return;
+      }
       const text = await file.text();
-      if (file.name.endsWith('.md') || file.name.endsWith('.markdown') || file.name.endsWith('.txt')) {
+      if (lower.endsWith('.md') || lower.endsWith('.markdown') || lower.endsWith('.txt')) {
         const html = await markdownToSafeHtml(text);
         editor.chain().focus().insertContent(html).run();
         showToast(`Imported ${file.name}`, 'success');
-      } else if (file.name.endsWith('.html') || file.name.endsWith('.htm')) {
+      } else if (lower.endsWith('.html') || lower.endsWith('.htm')) {
         const safe = sanitizeImportedHtml(text);
         editor.chain().focus().insertContent(safe).run();
         showToast(`Imported sanitized HTML from ${file.name}`, 'success');
       } else {
-        throw new Error('Unsupported import format. Use .md, .txt, or .html.');
+        throw new Error('Unsupported import format. Use .pdf, .md, .txt, or .html.');
       }
     } catch (err) {
       showToast((err as Error).message, 'error');
     } finally {
       if (importInputRef.current) importInputRef.current.value = '';
     }
+  };
+
+  const handlePdfImportConfirm = async (payload: PdfImportConfirmedPayload) => {
+    if (!editor) return;
+    const docLabel = deriveTitleFromPdfFileName(payload.fileName);
+    const preparedPages = [];
+
+    for (const page of payload.pages) {
+      let imageUrl: string | undefined;
+      if (
+        (payload.noteMode === 'images' || payload.noteMode === 'both') &&
+        page.dataUrl
+      ) {
+        const mime = page.mimeType || 'image/png';
+        const ext = mime === 'image/jpeg' ? 'jpg' : 'png';
+        const asset = await workspaceApi.uploadAsset(
+          `${docLabel}-page-${page.pageNumber}.${ext}`,
+          mime,
+          page.dataUrl
+        );
+        imageUrl = asset.url;
+      }
+      preparedPages.push({
+        pageNumber: page.pageNumber,
+        paragraphs: page.paragraphs,
+        imageUrl,
+      });
+    }
+
+    const nodes = buildNoteTiptapNodesFromPdf(preparedPages, {
+      fileName: payload.fileName,
+      mode: payload.noteMode,
+      insertPageBreaks: payload.noteInsertPageBreaks,
+      includePageHeadings: payload.noteIncludePageHeadings,
+    });
+
+    editor
+      .chain()
+      .focus()
+      .insertContent(nodes as unknown as Array<Record<string, unknown>>)
+      .run();
+
+    showToast(
+      `Imported ${payload.pages.length} PDF ${payload.pages.length === 1 ? 'page' : 'pages'} into note`,
+      'success'
+    );
   };
 
   const visibleNotes = useMemo(() => {
@@ -1117,6 +1179,19 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
                       <div className="my-1 border-t border-slate-100 dark:border-slate-800 amethyst:border-amethyst-soft/15 tiramisu:border-tiramisu-border/55 aurora:border-aurora-teal/55 blush:border-blush-warm linen:border-linen-sand lavender:border-lavender-petal/60 velvet:border-velvet-raised botanical:border-botanical-sage/60" />
                       <button
                         type="button"
+                        data-testid="notes-import-pdf-btn"
+                        onClick={() => {
+                          setShowExportMenu(false);
+                          setPendingPdfFile(null);
+                          setShowPdfImportModal(true);
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-mascarpone aurora:hover:bg-aurora-pine blush:hover:bg-blush-soft linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Import PDF...</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => {
                           setShowExportMenu(false);
                           importInputRef.current?.click();
@@ -1131,7 +1206,7 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
                   <input
                     ref={importInputRef}
                     type="file"
-                    accept=".md,.markdown,.txt,.html,.htm"
+                    accept=".pdf,application/pdf,.md,.markdown,.txt,.html,.htm"
                     onChange={(e) => void handleImportDocument(e)}
                     className="hidden"
                   />
@@ -2100,6 +2175,20 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
           drawing={editingDrawing}
           onSave={handleSaveEmbeddedDrawing}
           onClose={() => setEditingDrawing(null)}
+        />
+      )}
+
+      {/* PDF Import Modal */}
+      {showPdfImportModal && (
+        <PdfImportModal
+          target="notes"
+          initialFile={pendingPdfFile}
+          defaultNotePageBreaks={note?.layoutMode === 'page'}
+          onConfirm={handlePdfImportConfirm}
+          onClose={() => {
+            setShowPdfImportModal(false);
+            setPendingPdfFile(null);
+          }}
         />
       )}
     </div>
