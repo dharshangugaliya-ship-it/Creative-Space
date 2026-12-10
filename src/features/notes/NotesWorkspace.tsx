@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { EditorContent, useEditor } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import {
   Color,
   FontFamily,
@@ -97,6 +96,11 @@ import {
   DrawingBridgeContext,
   EmbeddedDrawingNode,
 } from './extensions/EmbeddedDrawingNode';
+import {
+  createReplaceAllTransaction,
+  NotesEditorBehaviorExtension,
+  NotesStarterKit,
+} from './extensions/NotesEditorBehavior';
 import { PageBreakNode } from './extensions/PageBreakNode';
 import {
   deletePageAt,
@@ -248,7 +252,13 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
 
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({
+      NotesStarterKit.configure({
+        bulletList: {
+          keepMarks: true,
+        },
+        orderedList: {
+          keepMarks: true,
+        },
         link: {
           openOnClick: false,
           validate: (href) => /^https?:\/\//i.test(href),
@@ -268,11 +278,12 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
       TableHeader,
       TableCell,
       TaskList,
-      TaskItem.configure({ nested: true }),
+      TaskItem.extend({ content: '(paragraph | heading) block*' }).configure({ nested: true }),
       Image.configure({ inline: false, allowBase64: true }),
       PageBreakNode,
       EmbeddedDrawingNode,
       PaginationExtension,
+      NotesEditorBehaviorExtension,
     ],
     content: { type: 'doc', content: [{ type: 'paragraph' }] },
     onUpdate: ({ editor: ed }) => {
@@ -287,6 +298,56 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
         wordCount: wc,
         updatedAt: Date.now(),
       });
+    },
+  });
+
+  // Track active toolbar formatting/list states on cursor/selection changes without
+  // re-rendering on non-selection pagination decoration updates.
+  const activeEditorMarks = useEditorState({
+    editor,
+    selector: ({ editor: ed }) => {
+      if (!ed) {
+        return {
+          h1: false,
+          h2: false,
+          h3: false,
+          bold: false,
+          italic: false,
+          underline: false,
+          strike: false,
+          superscript: false,
+          subscript: false,
+          highlight: false,
+          bulletList: false,
+          orderedList: false,
+          taskList: false,
+          blockquote: false,
+          codeBlock: false,
+          table: false,
+          fontFamily: '',
+          fontSize: '',
+        };
+      }
+      return {
+        h1: ed.isActive('heading', { level: 1 }),
+        h2: ed.isActive('heading', { level: 2 }),
+        h3: ed.isActive('heading', { level: 3 }),
+        bold: ed.isActive('bold'),
+        italic: ed.isActive('italic'),
+        underline: ed.isActive('underline'),
+        strike: ed.isActive('strike'),
+        superscript: ed.isActive('superscript'),
+        subscript: ed.isActive('subscript'),
+        highlight: ed.isActive('highlight'),
+        bulletList: ed.isActive('bulletList'),
+        orderedList: ed.isActive('orderedList'),
+        taskList: ed.isActive('taskList'),
+        blockquote: ed.isActive('blockquote'),
+        codeBlock: ed.isActive('codeBlock'),
+        table: ed.isActive('table'),
+        fontFamily: findWorkspaceFont(ed.getAttributes('textStyle').fontFamily)?.cssFamily || '',
+        fontSize: (ed.getAttributes('textStyle').fontSize as string) || '',
+      };
     },
   });
 
@@ -430,12 +491,13 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
 
   const handleReplaceAll = () => {
     if (!editor || !findQuery) return;
-    const html = editor.getHTML();
-    const escaped = findQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(escaped, 'gi');
-    const replaced = html.replace(regex, replaceText);
-    editor.commands.setContent(replaced);
-    showToast('Replaced matches in document', 'info');
+    const result = createReplaceAllTransaction(editor.state, findQuery, replaceText);
+    if (result) {
+      editor.view.dispatch(result.tr);
+      showToast(`Replaced ${result.count} match${result.count === 1 ? '' : 'es'} in document`, 'info');
+    } else {
+      showToast('No matches found', 'info');
+    }
   };
 
   const handleExportPdf = async () => {
@@ -488,8 +550,8 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
     const bg = note.pageConfig.backgroundColor;
     const bodyStyle =
       bg && bg !== 'auto'
-        ? ` style="background-color:${bg};color:${isDarkHexColor(bg) ? '#FAF7F2' : '#0f172a'};padding:2rem;font-family:sans-serif;"`
-        : '';
+        ? ` style="background-color:${bg};color:${isDarkHexColor(bg) ? '#FAF7F2' : '#0f172a'};padding:2rem;font-family:sans-serif;white-space:pre-wrap;tab-size:4;"`
+        : ' style="white-space:pre-wrap;tab-size:4;"';
     const doc = `<!doctype html><html><head><meta charset="utf-8"><title>${note.title}</title></head><body${bodyStyle}><h1>${note.title}</h1>${clean}</body></html>`;
     const blob = new Blob([doc], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -1468,9 +1530,11 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Heading 1"
+                aria-pressed={Boolean(activeEditorMarks?.h1)}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
                 className={`p-1.5 rounded cursor-pointer ${
-                  editor.isActive('heading', { level: 1 })
+                  activeEditorMarks?.h1
                     ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
                     : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
@@ -1480,9 +1544,11 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Heading 2"
+                aria-pressed={Boolean(activeEditorMarks?.h2)}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
                 className={`p-1.5 rounded cursor-pointer ${
-                  editor.isActive('heading', { level: 2 })
+                  activeEditorMarks?.h2
                     ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
                     : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
@@ -1492,9 +1558,11 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Heading 3"
+                aria-pressed={Boolean(activeEditorMarks?.h3)}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
                 className={`p-1.5 rounded cursor-pointer ${
-                  editor.isActive('heading', { level: 3 })
+                  activeEditorMarks?.h3
                     ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
                     : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
@@ -1508,9 +1576,11 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Bold"
+                aria-pressed={Boolean(activeEditorMarks?.bold)}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().toggleBold().run()}
                 className={`p-1.5 rounded cursor-pointer ${
-                  editor.isActive('bold')
+                  activeEditorMarks?.bold
                     ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
                     : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
@@ -1520,9 +1590,11 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Italic"
+                aria-pressed={Boolean(activeEditorMarks?.italic)}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().toggleItalic().run()}
                 className={`p-1.5 rounded cursor-pointer ${
-                  editor.isActive('italic')
+                  activeEditorMarks?.italic
                     ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
                     : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
@@ -1532,9 +1604,11 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Underline"
+                aria-pressed={Boolean(activeEditorMarks?.underline)}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().toggleUnderline().run()}
                 className={`p-1.5 rounded cursor-pointer ${
-                  editor.isActive('underline')
+                  activeEditorMarks?.underline
                     ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
                     : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
@@ -1544,9 +1618,11 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Strikethrough"
+                aria-pressed={Boolean(activeEditorMarks?.strike)}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().toggleStrike().run()}
                 className={`p-1.5 rounded cursor-pointer ${
-                  editor.isActive('strike')
+                  activeEditorMarks?.strike
                     ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
                     : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
@@ -1556,9 +1632,11 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Superscript"
+                aria-pressed={Boolean(activeEditorMarks?.superscript)}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().toggleSuperscript().run()}
                 className={`p-1.5 rounded cursor-pointer ${
-                  editor.isActive('superscript')
+                  activeEditorMarks?.superscript
                     ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
                     : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
@@ -1568,9 +1646,11 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Subscript"
+                aria-pressed={Boolean(activeEditorMarks?.subscript)}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().toggleSubscript().run()}
                 className={`p-1.5 rounded cursor-pointer ${
-                  editor.isActive('subscript')
+                  activeEditorMarks?.subscript
                     ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
                     : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
@@ -1583,9 +1663,11 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
                 <button
                   type="button"
                   aria-label="Highlight"
+                  aria-pressed={Boolean(activeEditorMarks?.highlight)}
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => editor.chain().focus().toggleHighlight({ color: '#fef08a' }).run()}
                   className={`p-1.5 rounded-l cursor-pointer ${
-                    editor.isActive('highlight')
+                    activeEditorMarks?.highlight
                       ? 'bg-yellow-200 text-slate-900 amethyst:bg-amethyst-soft amethyst:text-amethyst-void tiramisu:bg-tiramisu-gold tiramisu:text-tiramisu-cocoa aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-warm blush:text-blush-ink linen:bg-linen-taupe linen:text-linen-ink lavender:bg-lavender-petal lavender:text-lavender-ink velvet:bg-velvet-mustard velvet:text-velvet-deep botanical:bg-botanical-seafoam botanical:text-botanical-evergreen'
                       : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                   }`}
@@ -1638,7 +1720,7 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
 
               <select
                 aria-label="Font family"
-                value={findWorkspaceFont(editor.getAttributes('textStyle').fontFamily)?.cssFamily || ''}
+                value={activeEditorMarks?.fontFamily ?? ''}
                 onChange={(e) => {
                   const val = e.target.value;
                   if (val) editor.chain().focus().setFontFamily(val).run();
@@ -1656,7 +1738,7 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
 
               <select
                 aria-label="Font size"
-                defaultValue=""
+                value={activeEditorMarks?.fontSize ?? ''}
                 onChange={(e) => {
                   const val = e.target.value;
                   if (val) editor.chain().focus().setFontSize(val).run();
@@ -1669,6 +1751,12 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
                 <option value="15px">15</option>
                 <option value="18px">18</option>
                 <option value="22px">22</option>
+                {activeEditorMarks?.fontSize &&
+                  !['13px', '15px', '18px', '22px'].includes(activeEditorMarks.fontSize) && (
+                    <option value={activeEditorMarks.fontSize}>
+                      {activeEditorMarks.fontSize.replace(/px$/i, '')}
+                    </option>
+                  )}
               </select>
 
               {/* Text Color Picker + Curated Swatches */}
@@ -1730,6 +1818,7 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Align left"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().setTextAlign('left').run()}
                 className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
               >
@@ -1738,6 +1827,7 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Align center"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().setTextAlign('center').run()}
                 className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
               >
@@ -1746,6 +1836,7 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Align right"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().setTextAlign('right').run()}
                 className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
               >
@@ -1754,6 +1845,7 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Justify"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().setTextAlign('justify').run()}
                 className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
               >
@@ -1777,9 +1869,11 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Bullet list"
+                aria-pressed={Boolean(activeEditorMarks?.bulletList)}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().toggleBulletList().run()}
                 className={`p-1.5 rounded cursor-pointer ${
-                  editor.isActive('bulletList')
+                  activeEditorMarks?.bulletList
                     ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
                     : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
@@ -1789,9 +1883,11 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Ordered list"
+                aria-pressed={Boolean(activeEditorMarks?.orderedList)}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().toggleOrderedList().run()}
                 className={`p-1.5 rounded cursor-pointer ${
-                  editor.isActive('orderedList')
+                  activeEditorMarks?.orderedList
                     ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
                     : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
@@ -1801,9 +1897,11 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Checklist"
+                aria-pressed={Boolean(activeEditorMarks?.taskList)}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().toggleTaskList().run()}
                 className={`p-1.5 rounded cursor-pointer ${
-                  editor.isActive('taskList')
+                  activeEditorMarks?.taskList
                     ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
                     : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
                 }`}
@@ -1813,16 +1911,28 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Blockquote"
+                aria-pressed={Boolean(activeEditorMarks?.blockquote)}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().toggleBlockquote().run()}
-                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
+                className={`p-1.5 rounded cursor-pointer ${
+                  activeEditorMarks?.blockquote
+                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
+                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
+                }`}
               >
                 <Quote className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
                 aria-label="Code block"
+                aria-pressed={Boolean(activeEditorMarks?.codeBlock)}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-                className="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam cursor-pointer"
+                className={`p-1.5 rounded cursor-pointer ${
+                  activeEditorMarks?.codeBlock
+                    ? 'bg-slate-200 dark:bg-slate-700 text-blue-600 amethyst:bg-amethyst-bright amethyst:text-white tiramisu:bg-tiramisu-coffee tiramisu:text-tiramisu-cream aurora:bg-aurora-glow aurora:text-aurora-abyss blush:bg-blush-accent blush:text-white linen:bg-linen-ink linen:text-linen-cream lavender:bg-lavender-plum lavender:text-white velvet:bg-velvet-copper velvet:text-velvet-deep botanical:bg-botanical-forest botanical:text-white'
+                    : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 amethyst:hover:bg-amethyst-raised tiramisu:hover:bg-tiramisu-gold/30 aurora:hover:bg-aurora-pine blush:hover:bg-blush-warm linen:hover:bg-linen-sand lavender:hover:bg-lavender-soft velvet:hover:bg-velvet-raised botanical:hover:bg-botanical-seafoam'
+                }`}
               >
                 <Code className="w-3.5 h-3.5" />
               </button>
@@ -1850,7 +1960,7 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
                 <TableIcon className="w-3.5 h-3.5" />
               </button>
 
-              {editor.isActive('table') && (
+              {activeEditorMarks?.table && (
                 <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 amethyst:bg-amethyst-raised tiramisu:bg-tiramisu-mascarpone aurora:bg-aurora-pine blush:bg-blush-soft linen:bg-linen-sand lavender:bg-lavender-soft velvet:bg-velvet-raised botanical:bg-botanical-seafoam text-[11px]">
                   <button
                     type="button"

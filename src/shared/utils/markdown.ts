@@ -63,24 +63,41 @@ export function tiptapJsonToMarkdown(doc: TiptapJSONNode): string {
         blocks.push(renderInline(node.content));
         break;
       }
-      case 'bulletList': {
-        const items = (node.content || []).map((li) => `- ${renderInline(li.content?.[0]?.content || li.content)}`);
-        blocks.push(items.join('\n'));
-        break;
-      }
-      case 'orderedList': {
-        const items = (node.content || []).map(
-          (li, idx) => `${idx + 1}. ${renderInline(li.content?.[0]?.content || li.content)}`
-        );
-        blocks.push(items.join('\n'));
-        break;
-      }
+      case 'bulletList':
+      case 'orderedList':
       case 'taskList': {
-        const items = (node.content || []).map((li) => {
-          const checked = li.attrs?.checked ? 'x' : ' ';
-          return `- [${checked}] ${renderInline(li.content?.[0]?.content || li.content)}`;
-        });
-        blocks.push(items.join('\n'));
+        const formatList = (listNode: TiptapJSONNode, depth: number): string[] => {
+          const out: string[] = [];
+          (listNode.content || []).forEach((li, idx) => {
+            const itemIndent = Math.max(0, Math.min(8, Math.round(Number(li.attrs?.indent || 0))));
+            const pad = '  '.repeat(depth + itemIndent);
+            const marker =
+              listNode.type === 'orderedList'
+                ? `${idx + 1}. `
+                : listNode.type === 'taskList'
+                ? `- [${li.attrs?.checked ? 'x' : ' '}] `
+                : '- ';
+            let emittedMain = false;
+            for (const child of li.content || []) {
+              if (
+                child.type === 'bulletList' ||
+                child.type === 'orderedList' ||
+                child.type === 'taskList'
+              ) {
+                out.push(...formatList(child, depth + itemIndent + 1));
+              } else {
+                const lineText = renderInline(child.content || (child.text ? [child] : []));
+                out.push(`${pad}${emittedMain ? '  ' : marker}${lineText}`);
+                emittedMain = true;
+              }
+            }
+            if (!emittedMain) {
+              out.push(`${pad}${marker}`);
+            }
+          });
+          return out;
+        };
+        blocks.push(formatList(node, 0).join('\n'));
         break;
       }
       case 'blockquote': {

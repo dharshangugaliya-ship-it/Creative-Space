@@ -122,6 +122,9 @@
   max-width: 100%;
   overflow-wrap: anywhere;
   word-break: break-word;
+  white-space: pre-wrap;
+  tab-size: 4;
+  -moz-tab-size: 4;
 }
 
 .tiptap-editor-root .ProseMirror > * {
@@ -381,16 +384,80 @@
   margin-bottom: 0.65rem;
 }
 
+.tiptap-editor-root .ProseMirror [data-indent="1"] { margin-left: 2rem; }
+.tiptap-editor-root .ProseMirror [data-indent="2"] { margin-left: 4rem; }
+.tiptap-editor-root .ProseMirror [data-indent="3"] { margin-left: 6rem; }
+.tiptap-editor-root .ProseMirror [data-indent="4"] { margin-left: 8rem; }
+.tiptap-editor-root .ProseMirror [data-indent="5"] { margin-left: 10rem; }
+.tiptap-editor-root .ProseMirror [data-indent="6"] { margin-left: 12rem; }
+.tiptap-editor-root .ProseMirror [data-indent="7"] { margin-left: 14rem; }
+.tiptap-editor-root .ProseMirror [data-indent="8"] { margin-left: 16rem; }
+
+.tiptap-editor-root .ProseMirror li > p[data-indent],
+.tiptap-editor-root .ProseMirror li > h1[data-indent],
+.tiptap-editor-root .ProseMirror li > h2[data-indent],
+.tiptap-editor-root .ProseMirror li > h3[data-indent] {
+  margin-left: 0 !important;
+}
+
+.tiptap-editor-root .ProseMirror li > h1,
+.tiptap-editor-root .ProseMirror li > h2,
+.tiptap-editor-root .ProseMirror li > h3 {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+  margin-bottom: 0.25rem;
+}
+
+.tiptap-editor-root .ProseMirror li:has(> h1)::marker {
+  font-size: 1.875rem;
+  font-weight: 700;
+}
+
+.tiptap-editor-root .ProseMirror li:has(> h2)::marker {
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.tiptap-editor-root .ProseMirror li:has(> h3)::marker {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
 .tiptap-editor-root .ProseMirror ul {
   list-style-type: disc;
+  list-style-position: outside;
   padding-left: 1.5rem;
   margin-bottom: 0.75rem;
 }
 
+.tiptap-editor-root .ProseMirror li > ul,
+.tiptap-editor-root .ProseMirror li > ol {
+  margin-top: 0.25rem;
+  margin-bottom: 0.25rem;
+  padding-left: 1.5rem;
+}
+
+.tiptap-editor-root .ProseMirror ul ul {
+  list-style-type: circle;
+}
+
+.tiptap-editor-root .ProseMirror ul ul ul {
+  list-style-type: square;
+}
+
 .tiptap-editor-root .ProseMirror ol {
   list-style-type: decimal;
+  list-style-position: outside;
   padding-left: 1.5rem;
   margin-bottom: 0.75rem;
+}
+
+.tiptap-editor-root .ProseMirror ol ol {
+  list-style-type: lower-alpha;
+}
+
+.tiptap-editor-root .ProseMirror ol ol ol {
+  list-style-type: lower-roman;
 }
 
 .tiptap-editor-root .ProseMirror ul[data-type="taskList"] {

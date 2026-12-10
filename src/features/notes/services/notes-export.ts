@@ -43,7 +43,7 @@ async function svgOrDrawingToPngBytes(
 
 function collectPlainText(node?: TiptapJSONNode): string {
   if (!node) return '';
-  if (node.text) return node.text;
+  if (node.text) return node.text.replace(/\t/g, '    ');
   return (node.content || []).map(collectPlainText).join('');
 }
 
@@ -71,7 +71,7 @@ function buildTextRuns(nodes?: TiptapJSONNode[]): TextRun[] {
 
       runs.push(
         new TextRun({
-          text: n.text || '',
+          text: (n.text || '').replace(/\t/g, '    '),
           bold,
           italics,
           strike,
@@ -105,9 +105,68 @@ export async function exportNoteToDocxBlob(
 ): Promise<Blob> {
   const children: Array<Paragraph | Table> = [];
 
+  const getIndentLevel = (node?: TiptapJSONNode): number => {
+    const raw = Number(node?.attrs?.indent ?? 0);
+    if (!Number.isFinite(raw) || raw <= 0) return 0;
+    return Math.min(8, Math.round(raw));
+  };
+
+  const pushDocxList = (listNode: TiptapJSONNode, nestDepth: number, inheritedIndent: number) => {
+    (listNode.content || []).forEach((item, idx) => {
+      const itemIndent = getIndentLevel(item) + inheritedIndent;
+      const effectiveLevel = Math.min(12, 1 + itemIndent + nestDepth);
+      const prefix =
+        listNode.type === 'orderedList'
+          ? `${idx + 1}. `
+          : listNode.type === 'taskList'
+          ? item.attrs?.checked
+            ? '[x] '
+            : '[ ] '
+          : '• ';
+
+      const itemChildren = item.content || [];
+      let emittedFirstText = false;
+      for (const child of itemChildren) {
+        if (child.type === 'bulletList' || child.type === 'orderedList' || child.type === 'taskList') {
+          pushDocxList(child, nestDepth + 1, itemIndent);
+        } else {
+          const innerRuns = buildTextRuns(child.content || (child.text ? [child] : []));
+          const headingLevel =
+            child.type === 'heading'
+              ? Number(child.attrs?.level || 1) === 1
+                ? HeadingLevel.HEADING_1
+                : Number(child.attrs?.level || 1) === 2
+                ? HeadingLevel.HEADING_2
+                : HeadingLevel.HEADING_3
+              : undefined;
+          children.push(
+            new Paragraph({
+              heading: headingLevel,
+              alignment: getAlignment(child),
+              indent: { left: effectiveLevel * 360 },
+              children: emittedFirstText
+                ? innerRuns
+                : [new TextRun({ text: prefix }), ...innerRuns],
+            })
+          );
+          emittedFirstText = true;
+        }
+      }
+      if (!emittedFirstText) {
+        children.push(
+          new Paragraph({
+            indent: { left: effectiveLevel * 360 },
+            children: [new TextRun({ text: prefix })],
+          })
+        );
+      }
+    });
+  };
+
   for (const node of note.content.content || []) {
     if (node.type === 'heading') {
       const levelNum = Number(node.attrs?.level || 1);
+      const indentLvl = getIndentLevel(node);
       const heading =
         levelNum === 1
           ? HeadingLevel.HEADING_1
@@ -118,34 +177,21 @@ export async function exportNoteToDocxBlob(
         new Paragraph({
           heading,
           alignment: getAlignment(node),
+          indent: indentLvl > 0 ? { left: indentLvl * 360 } : undefined,
           children: buildTextRuns(node.content),
         })
       );
     } else if (node.type === 'paragraph') {
+      const indentLvl = getIndentLevel(node);
       children.push(
         new Paragraph({
           alignment: getAlignment(node),
+          indent: indentLvl > 0 ? { left: indentLvl * 360 } : undefined,
           children: buildTextRuns(node.content),
         })
       );
     } else if (node.type === 'bulletList' || node.type === 'orderedList' || node.type === 'taskList') {
-      (node.content || []).forEach((item, idx) => {
-        const prefix =
-          node.type === 'orderedList'
-            ? `${idx + 1}. `
-            : node.type === 'taskList'
-            ? item.attrs?.checked
-              ? '[x] '
-              : '[ ] '
-            : '• ';
-        const innerRuns = buildTextRuns(item.content?.[0]?.content || item.content);
-        children.push(
-          new Paragraph({
-            indent: { left: 360 },
-            children: [new TextRun({ text: prefix }), ...innerRuns],
-          })
-        );
-      });
+      pushDocxList(node, 0, 0);
     } else if (node.type === 'blockquote') {
       children.push(
         new Paragraph({
@@ -288,6 +334,55 @@ export async function exportNoteToPdf(
     }
   };
 
+  const getPdfIndent = (n?: TiptapJSONNode): number => {
+    const raw = Number(n?.attrs?.indent ?? 0);
+    if (!Number.isFinite(raw) || raw <= 0) return 0;
+    return Math.min(8, Math.round(raw));
+  };
+
+  const renderPdfList = (listNode: TiptapJSONNode, nestDepth: number, inheritedIndent: number) => {
+    (listNode.content || []).forEach((item, idx) => {
+      const itemIndent = getPdfIndent(item) + inheritedIndent;
+      const offsetPx = 14 + Math.min(10, itemIndent + nestDepth) * 18;
+      const prefix =
+        listNode.type === 'orderedList'
+          ? `${idx + 1}. `
+          : listNode.type === 'taskList'
+          ? item.attrs?.checked
+            ? '[x] '
+            : '[ ] '
+          : '• ';
+
+      const itemChildren = item.content || [];
+      let emittedPrefix = false;
+      for (const child of itemChildren) {
+        if (child.type === 'bulletList' || child.type === 'orderedList' || child.type === 'taskList') {
+          renderPdfList(child, nestDepth + 1, itemIndent);
+        } else {
+          const isHeading = child.type === 'heading';
+          const level = isHeading ? Number(child.attrs?.level || 1) : 0;
+          const fontSize = isHeading ? (level === 1 ? 20 : level === 2 ? 15 : 13) : 11;
+          const lineH = isHeading ? fontSize * 1.35 : 15;
+          pdf.setFont('helvetica', isHeading ? 'bold' : 'normal');
+          pdf.setFontSize(fontSize);
+          const textVal = `${emittedPrefix ? '' : prefix}${collectPlainText(child)}`;
+          const lines = pdf.splitTextToSize(textVal, Math.max(80, maxW - offsetPx)) as string[];
+          ensureSpace(lines.length * lineH + 4);
+          pdf.text(lines, margin + offsetPx, y);
+          y += lines.length * lineH + 4;
+          pdf.setFont('helvetica', 'normal');
+          pdf.setFontSize(11);
+          emittedPrefix = true;
+        }
+      }
+      if (!emittedPrefix) {
+        ensureSpace(19);
+        pdf.text(prefix, margin + offsetPx, y);
+        y += 19;
+      }
+    });
+  };
+
   for (const node of note.content.content || []) {
     if (node.type === 'pageBreak') {
       pdf.addPage();
@@ -300,13 +395,14 @@ export async function exportNoteToPdf(
     if (node.type === 'heading') {
       const level = Number(node.attrs?.level || 1);
       const size = level === 1 ? 20 : level === 2 ? 15 : 13;
+      const indentPx = getPdfIndent(node) * 18;
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(size);
       if (darkBg) pdf.setTextColor(250, 247, 242);
       else pdf.setTextColor(15, 23, 42);
-      const lines = pdf.splitTextToSize(collectPlainText(node), maxW) as string[];
+      const lines = pdf.splitTextToSize(collectPlainText(node), Math.max(80, maxW - indentPx)) as string[];
       ensureSpace(lines.length * (size * 1.35) + 10);
-      pdf.text(lines, margin, y);
+      pdf.text(lines, margin + indentPx, y);
       y += lines.length * (size * 1.35) + 8;
     } else if (node.type === 'paragraph' || node.type === 'blockquote') {
       const txt = collectPlainText(node).trim();
@@ -314,33 +410,21 @@ export async function exportNoteToPdf(
         y += 10;
         continue;
       }
+      const indentPx = node.type === 'blockquote' ? 16 : getPdfIndent(node) * 18;
       pdf.setFont('helvetica', node.type === 'blockquote' ? 'italic' : 'normal');
       pdf.setFontSize(11);
       if (darkBg) pdf.setTextColor(242, 238, 230);
       else pdf.setTextColor(30, 41, 59);
-      const lines = pdf.splitTextToSize(txt, maxW) as string[];
+      const lines = pdf.splitTextToSize(txt, Math.max(80, maxW - indentPx)) as string[];
       ensureSpace(lines.length * 16 + 6);
-      pdf.text(lines, node.type === 'blockquote' ? margin + 16 : margin, y);
+      pdf.text(lines, margin + indentPx, y);
       y += lines.length * 16 + 6;
     } else if (node.type === 'bulletList' || node.type === 'orderedList' || node.type === 'taskList') {
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(11);
       if (darkBg) pdf.setTextColor(242, 238, 230);
       else pdf.setTextColor(30, 41, 59);
-      (node.content || []).forEach((item, idx) => {
-        const prefix =
-          node.type === 'orderedList'
-            ? `${idx + 1}. `
-            : node.type === 'taskList'
-            ? item.attrs?.checked
-              ? '[x] '
-              : '[ ] '
-            : '• ';
-        const lines = pdf.splitTextToSize(`${prefix}${collectPlainText(item)}`, maxW - 14) as string[];
-        ensureSpace(lines.length * 15 + 4);
-        pdf.text(lines, margin + 14, y);
-        y += lines.length * 15 + 4;
-      });
+      renderPdfList(node, 0, 0);
       y += 4;
     } else if (node.type === 'table') {
       const rows = node.content || [];
