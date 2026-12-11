@@ -888,6 +888,10 @@
   margin: 0.75rem 0;
 }
 
+.tiptap-editor-root .ProseMirror [data-testid="note-image-block"] img {
+  margin: 0 !important;
+}
+
 .tiptap-editor-root .ProseMirror a {
   color: #2563eb;
   text-decoration: underline;

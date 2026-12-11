@@ -19,6 +19,7 @@ import {
   NotesStarterKit,
   reverseTabIndentation,
 } from '../../src/features/notes/extensions/NotesEditorBehavior';
+import { NoteImageNode } from '../../src/features/notes/extensions/NoteImageNode';
 
 interface TestMark {
   type: string;
@@ -59,6 +60,7 @@ function createHeadlessNotesEditor(content: JSONContent): Editor {
       TableRow,
       TableHeader,
       TableCell,
+      NoteImageNode.configure({ inline: false, allowBase64: true }),
       NotesEditorBehaviorExtension,
     ],
     content,
@@ -670,4 +672,27 @@ test('active FontSize mark is preserved when enabling bullet or ordered lists on
   );
   editor.destroy();
 });
+
+test('inserted NoteImageNode can be selected and deleted cleanly without removing surrounding paragraphs', () => {
+  const editor = createHeadlessNotesEditor({
+    type: 'doc',
+    content: [
+      { type: 'paragraph', content: [{ type: 'text', text: 'Before image' }] },
+      { type: 'image', attrs: { src: 'data:image/png;base64,iVBORw0KGgo=', alt: 'sample.png' } },
+      { type: 'paragraph', content: [{ type: 'text', text: 'After image' }] },
+    ],
+  });
+
+  const imgPos = editor.state.doc.child(0).nodeSize;
+  editor.commands.setNodeSelection(imgPos);
+  assert.equal(editor.isActive('image'), true);
+  assert.equal(editor.commands.deleteSelection(), true);
+
+  const doc = getJsonDoc(editor);
+  assert.equal(doc.content?.length, 2);
+  assert.equal(doc.content?.[0]?.content?.[0]?.text, 'Before image');
+  assert.equal(doc.content?.[1]?.content?.[0]?.text, 'After image');
+  editor.destroy();
+});
+
 

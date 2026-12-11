@@ -18,7 +18,6 @@ import {
 } from '@tiptap/extension-table';
 import { TaskItem } from '@tiptap/extension-task-item';
 import { TaskList } from '@tiptap/extension-task-list';
-import { Image } from '@tiptap/extension-image';
 import { DOMParser as PMDOMParser } from '@tiptap/pm/model';
 import {
   AlignCenter,
@@ -101,6 +100,7 @@ import {
   NotesEditorBehaviorExtension,
   NotesStarterKit,
 } from './extensions/NotesEditorBehavior';
+import { NoteImageNode } from './extensions/NoteImageNode';
 import { PageBreakNode } from './extensions/PageBreakNode';
 import {
   deletePageAt,
@@ -279,7 +279,7 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
       TableCell,
       TaskList,
       TaskItem.extend({ content: '(paragraph | heading) block*' }).configure({ nested: true }),
-      Image.configure({ inline: false, allowBase64: true }),
+      NoteImageNode.configure({ inline: false, allowBase64: true }),
       PageBreakNode,
       EmbeddedDrawingNode,
       PaginationExtension,
@@ -324,6 +324,7 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
           blockquote: false,
           codeBlock: false,
           table: false,
+          image: false,
           fontFamily: '',
           fontSize: '',
         };
@@ -345,6 +346,7 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
         blockquote: ed.isActive('blockquote'),
         codeBlock: ed.isActive('codeBlock'),
         table: ed.isActive('table'),
+        image: ed.isActive('image'),
         fontFamily: findWorkspaceFont(ed.getAttributes('textStyle').fontFamily)?.cssFamily || '',
         fontSize: (ed.getAttributes('textStyle').fontSize as string) || '',
       };
@@ -2001,6 +2003,21 @@ export const NotesWorkspace: React.FC<NotesWorkspaceProps> = ({
               >
                 <ImageIcon className="w-3.5 h-3.5" />
               </button>
+
+              {activeEditorMarks?.image && (
+                <button
+                  type="button"
+                  data-testid="toolbar-delete-image"
+                  aria-label="Delete selected image"
+                  title="Delete selected image"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => editor.chain().focus().deleteSelection().run()}
+                  className="flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-950/50 dark:text-red-400 dark:hover:bg-red-900/60 cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Del Image</span>
+                </button>
+              )}
 
               {/* Note Page Color Dropdown */}
               <div className="relative">
